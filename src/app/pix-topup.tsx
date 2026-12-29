@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { Check, Copy, QrCode, ShieldCheck } from 'lucide-react';
+import { Check, Copy, QrCode, ShieldCheck, Tag } from 'lucide-react';
 
 type PixPayment = {
   id: string;
@@ -92,6 +92,7 @@ export default function PixTopup({ onPaid }: { onPaid: () => void }) {
 
   return <section className="pix-topup" aria-labelledby="pix-topup-title">
     <div className="pix-topup-heading"><span className="pix-topup-icon"><QrCode size={19}/></span><div><h3 id="pix-topup-title">Adicionar saldo via Pix</h3><p>Pagamento confirmado automaticamente pela SyncPay.</p></div></div>
+    <aside className="pix-coupon-note" aria-label="Informações do cupom BASEFY15"><span><Tag size={17}/></span><div><strong>Cupom BASEFY15</strong><p>Use o código na revisão da compra do número para receber 15% de desconto na primeira ativação. O desconto é aplicado ao número, não ao depósito Pix.</p></div></aside>
     {payment?.pix_code && payment.status === 'pending' ? <div className="pix-payment-view">
       <div className="pix-payment-summary"><span>Valor da cobrança</span><strong>{money(payment.amount_cents / 100)}</strong><span className="pix-pending"><i/> Aguardando pagamento</span></div>
       {qr && <img className="pix-qr" src={qr} width="220" height="220" alt="QR Code Pix para pagamento"/>}

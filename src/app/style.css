@@ -134,6 +134,7 @@ footer{color:#8b847d}
 }
 
 .pix-topup{margin:18px 0 25px;padding:18px;border:1px solid #eee5dc;border-radius:14px;background:linear-gradient(145deg,#fffdfa,#fff)}
+.pix-coupon-note{display:flex;align-items:flex-start;gap:11px;margin:0 0 16px;padding:13px;border:1px solid #ffc58e;border-radius:11px;background:linear-gradient(120deg,#fff7ef,#fff1e2)}.pix-coupon-note>span{width:34px;height:34px;display:grid;place-items:center;flex:none;border:1px solid #ffd1aa;border-radius:10px;background:#fff;color:#e6530d}.pix-coupon-note>div{min-width:0}.pix-coupon-note strong{display:block;margin:1px 0 4px;color:#a7440c;font-size:12px}.pix-coupon-note p{margin:0;color:#715b49;font-size:11px;line-height:1.55}
 .pix-topup-heading{display:flex;align-items:center;gap:11px;margin-bottom:17px}
 .pix-topup-icon{width:39px;height:39px;display:grid;place-items:center;flex:none;border-radius:12px;background:#fff0e2;color:#E63912}
 .pix-topup-heading h3{margin:0 0 3px;color:#171717;font-size:14px}.pix-topup-heading p{margin:0;color:#888078;font-size:11px}
