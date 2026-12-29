@@ -4,10 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && next build",
+    "build": "npm run check:email-architecture && prisma generate && next build",
     "start": "next start",
     "lint": "next lint",
     "db:generate": "prisma generate",
+    "check:email-architecture": "node scripts/check-email-architecture.mjs",
     "db:push": "prisma db push",
     "syncpay:webhook": "node --env-file=.env.local scripts/create-syncpay-webhook.mjs"
   },
