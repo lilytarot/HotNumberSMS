@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
         prisma.activation.count({ where: { userId: user.id } }),
         prisma.couponRedemption.findUnique({ where: { userId_couponCode: { userId: user.id, couponCode: code } }, select: { status: true } }),
       ]);
-      if (previousPurchases > 0) return NextResponse.json({ error: 'Este cupom vale somente na primeira compra da conta.' }, { status: 409 });
+      if (previousPurchases > 0) return NextResponse.json({ error: 'Este cupom vale somente na primeira compra da conta. Para aproveitar melhor o cupom, acesse a carteira e adicione saldo suficiente para comprar um número de maior valor e obter um desconto maior.' }, { status: 409 });
       if (redemption) return NextResponse.json({ error: 'Este cupom já foi utilizado nesta conta.' }, { status: 409 });
       return NextResponse.json({ valid: true, code, discount_percent: 15 });
     }
@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
           prisma.activation.count({ where: { userId: user.id } }),
           prisma.couponRedemption.findUnique({ where: { userId_couponCode: { userId: user.id, couponCode } }, select: { id: true } }),
         ]);
-        if (previousPurchases > 0) return NextResponse.json({ error: 'Este cupom vale somente na primeira compra da conta.' }, { status: 409 });
+        if (previousPurchases > 0) return NextResponse.json({ error: 'Este cupom vale somente na primeira compra da conta. Para aproveitar melhor o cupom, acesse a carteira e adicione saldo suficiente para comprar um número de maior valor e obter um desconto maior.' }, { status: 409 });
         if (redemption) return NextResponse.json({ error: 'Este cupom já foi utilizado ou está sendo processado nesta conta.' }, { status: 409 });
         try {
           const reservation = await prisma.couponRedemption.create({ data: { userId: user.id, couponCode }, select: { id: true } });
