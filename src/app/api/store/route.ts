@@ -46,6 +46,18 @@ export async function GET(req: NextRequest) {
       if (!profile) return NextResponse.json({ error: 'Conta não encontrada.' }, { status: 404 });
       return NextResponse.json({ offers: await getStoreOffers(Number(profile.markupPercent)) });
     }
+    if (action === 'offer') {
+      const service = String(req.nextUrl.searchParams.get('service') || '').toLowerCase();
+      const country = Number(req.nextUrl.searchParams.get('country'));
+      if (!['wa', 'tg'].includes(service) || !Number.isInteger(country) || country < 0 || country > 999) {
+        return NextResponse.json({ error: 'Selecione um serviço e país válidos.' }, { status: 400 });
+      }
+      const profile = await prisma.profile.findUnique({ where: { id: user.id }, select: { markupPercent: true } });
+      if (!profile) return NextResponse.json({ error: 'Conta não encontrada.' }, { status: 404 });
+      const offer = await getFreshStoreOffer(Number(profile.markupPercent), service as 'wa' | 'tg', country);
+      if (!offer) return NextResponse.json({ error: 'Esta opção acabou de ficar sem números. Atualize o catálogo.' }, { status: 409 });
+      return NextResponse.json({ offer }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
+    }
     if (action === 'balance') {
       const profile = await prisma.profile.findUnique({ where: { id: user.id }, select: { balanceCents: true, isAdmin: true } });
       if (!profile) return NextResponse.json({ error: 'Conta não encontrada.' }, { status: 404 });

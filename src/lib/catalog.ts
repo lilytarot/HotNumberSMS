@@ -21,13 +21,19 @@ export type StoreOffer = {
 };
 
 function mapOffer(country: Country, service: Service, markupPercent: number): StoreOffer {
+  // Keep catalog rounding identical to the server-side purchase quote. The
+  // supplier amount is rounded up to cents first, then the store margin is
+  // applied and rounded up again. `toFixed(2)` here could show a different
+  // amount from the one the purchase endpoint validates.
+  const providerCents = Math.ceil(Number(service.price) * 100);
+  const retailCents = Math.ceil(providerCents * (1 + markupPercent / 100));
   return {
     service: service.code.toLowerCase() as 'wa' | 'tg',
     serviceId: Number(service.id),
     country: Number(country.id),
     countryName: country.name,
     flagCode: countryFlagCode(country.emoji),
-    retailPriceBrl: Number((Number(service.price) * (1 + markupPercent / 100)).toFixed(2)),
+    retailPriceBrl: retailCents / 100,
     available: Number(service.available),
   };
 }
