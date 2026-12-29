@@ -43,7 +43,7 @@ create table if not exists public.profiles (
   id uuid primary key references public.app_users(id) on delete cascade,
   email text not null,
   balance_cents bigint not null default 0 check (balance_cents >= 0),
-  markup_percent numeric(5,2) not null default 30 check (markup_percent between 0 and 200),
+  markup_percent numeric(5,2) not null default 35 check (markup_percent between 0 and 200),
   is_admin boolean not null default false,
   created_at timestamptz not null default now()
 );

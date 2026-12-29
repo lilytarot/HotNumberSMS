@@ -48,7 +48,7 @@ Preencha as variáveis do `.env.local`:
 - `SYNCPAY_WEBHOOK_URL`: rota pública de confirmação. O exemplo já aponta para `https://www.hotnumbersms.shop/api/payments/syncpay/webhook`.
 - `SYNCPAY_WEBHOOK_SECRET`: segredo de assinatura retornado uma única vez quando o webhook é criado.
 
-A vitrine mostra apenas WhatsApp e Telegram. Os preços SmsFull são retornados em reais; a margem configurada no perfil do cliente é aplicada no servidor.
+A vitrine mostra apenas WhatsApp e Telegram. Os preços SmsFull e disponibilidade vêm do catálogo do fornecedor; a margem da HotNumber é de 35%, aplicada no servidor tanto no catálogo quanto no valor debitado na compra.
 
 ## Deploy na Vercel
 
