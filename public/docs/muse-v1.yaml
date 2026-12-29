@@ -93,6 +93,8 @@ paths:
                         active: { type: boolean }
                         daily_limit: { type: integer }
                         sent_today: { type: integer }
+                        typing_enabled: { type: boolean, description: Configuração de digitação do remetente }
+                        typing_max_seconds: { type: integer, minimum: 2, maximum: 10, description: Teto usado para calcular o tempo proporcional }
   /messages:
     post:
       summary: Enfileirar e tentar enviar mensagem autorizada
@@ -108,6 +110,8 @@ paths:
                 sender_id: { type: string, format: uuid }
                 text: { type: string, maxLength: 4000 }
                 idempotency_key: { type: string }
+                typing: { type: boolean, description: Sobrescreve a configuração do remetente para esta mensagem; se omitido, herda a configuração do remetente }
+                typing_seconds: { type: number, minimum: 0, maximum: 10, description: Duração explícita do indicador; se omitido, calcula um segundo a cada 40 caracteres, com mínimo de 2 segundos e teto do remetente. Zero desliga o indicador }
       responses:
         '202': { description: Estado queued ou sent }
         '404': { description: Remetente ou destinatário não encontrado }

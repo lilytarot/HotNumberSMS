@@ -60,7 +60,7 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
   const { id } = await context.params;
   try {
     const body = await req.json();
-    const data: { label?: string; dailyLimit?: number; sendsPaused?: boolean } = {};
+    const data: { label?: string; dailyLimit?: number; sendsPaused?: boolean; typingEnabled?: boolean; typingMaxSeconds?: number } = {};
     if (body.label !== undefined) {
       const label = String(body.label).trim();
       if (label.length < 2 || label.length > 60) return NextResponse.json({ error: 'Nome inválido.' }, { status: 400 });
@@ -75,9 +75,18 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
       if (typeof body.sends_paused !== 'boolean') return NextResponse.json({ error: 'Valor de pausa inválido.' }, { status: 400 });
       data.sendsPaused = body.sends_paused;
     }
+    if (body.typing_enabled !== undefined) {
+      if (typeof body.typing_enabled !== 'boolean') return NextResponse.json({ error: 'Configuração de digitação inválida.' }, { status: 400 });
+      data.typingEnabled = body.typing_enabled;
+    }
+    if (body.typing_max_seconds !== undefined) {
+      const typingMaxSeconds = Number(body.typing_max_seconds);
+      if (!Number.isInteger(typingMaxSeconds) || typingMaxSeconds < 2 || typingMaxSeconds > 10) return NextResponse.json({ error: 'O tempo máximo de digitação deve ser de 2 a 10 segundos.' }, { status: 400 });
+      data.typingMaxSeconds = typingMaxSeconds;
+    }
     const sender = await prisma.senderInstance.update({ where: { id }, data });
     await prisma.heatingAuditLog.create({ data: { actorUserId: user!.id, action: 'sender_settings_updated', entityType: 'sender', entityId: id, metadata: { ...data } } });
-    return NextResponse.json({ ok: true, data: { id: sender.id, label: sender.label, daily_limit: sender.dailyLimit, sends_paused: sender.sendsPaused } });
+    return NextResponse.json({ ok: true, data: { id: sender.id, label: sender.label, daily_limit: sender.dailyLimit, sends_paused: sender.sendsPaused, typing_enabled: sender.typingEnabled, typing_max_seconds: sender.typingMaxSeconds } });
   } catch {
     return NextResponse.json({ error: 'Não foi possível atualizar o remetente.' }, { status: 404 });
   }

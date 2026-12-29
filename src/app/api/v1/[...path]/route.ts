@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { sendEvolutionText } from '@/lib/evolution';
+import { calculateTypingSeconds, sendEvolutionTextWithTyping } from '@/lib/evolution';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -41,7 +41,8 @@ async function sendQueued(messageId: string) {
     return prisma.heatingMessage.findUnique({ where: { id: message.id } });
   }
   try {
-    const result = await sendEvolutionText(message.sender.providerName, message.recipient.phoneE164, message.text);
+    const typingDelayMs = message.typingDelayMs ?? (message.sender.typingEnabled ? calculateTypingSeconds(message.text, message.sender.typingMaxSeconds) * 1000 : 0);
+    const result = await sendEvolutionTextWithTyping(message.sender.providerName, message.recipient.phoneE164, message.text, typingDelayMs);
     const providerId = result?.key?.id || result?.message?.key?.id || result?.id || null;
     await prisma.heatingMessage.update({ where: { id: message.id }, data: { status: 'sent', providerMessageId: providerId ? String(providerId) : null, sentAt: new Date(), lastError: null, nextAttemptAt: null } });
     await prisma.recipientNumber.update({ where: { id: message.recipientId }, data: { totalMessagesSent: { increment: 1 }, lastMessageAt: new Date() } });
@@ -92,18 +93,24 @@ async function handle(req: NextRequest, ctx: Ctx) {
       const b = await jsonBody(req); if (!b || typeof b !== 'object') return err('invalid_json', 'JSON inválido.');
       const recipientId = String(b.recipient_id || ''), senderId = String(b.sender_id || ''), text = String(b.text || '').trim(), idem = String(b.idempotency_key || '');
       if (!recipientId || !senderId || !text || text.length > 4000 || idem.length < 8 || idem.length > 200) return err('invalid_request', 'Informe recipient_id, sender_id, texto (até 4.000 caracteres) e idempotency_key.');
+      if (b.typing !== undefined && typeof b.typing !== 'boolean') return err('invalid_request', 'typing deve ser verdadeiro ou falso.');
+      if (b.typing_seconds !== undefined && (typeof b.typing_seconds !== 'number' || !Number.isFinite(b.typing_seconds) || b.typing_seconds < 0 || b.typing_seconds > 10)) return err('invalid_request', 'typing_seconds deve ser um número entre 0 e 10.');
       const existing = await prisma.heatingMessage.findUnique({ where: { idempotencyKey: idem } });
       if (existing) return NextResponse.json({ message_id: existing.id, status: existing.status }, { status: 200 });
       const [recipient, sender] = await Promise.all([prisma.recipientNumber.findUnique({ where: { id: recipientId }, include: { subscription: true } }), prisma.senderInstance.findUnique({ where: { id: senderId } })]);
       if (!recipient || recipient.status !== 'active' || recipient.subscription.status !== 'active' || !recipient.subscription.expiresAt || recipient.subscription.expiresAt <= new Date() || !recipient.consentAcceptedAt) return err('recipient_inactive', 'Cadastro, consentimento ou plano inativo.', 403);
       if (!sender) return err('sender_not_found', 'Remetente não encontrado.', 404);
       if (sender.status !== 'conectado' || sender.sendsPaused) return err('sender_disconnected', 'O remetente selecionado está desconectado ou inativo. Atualize o status no painel; nenhuma alternativa foi usada.', 409);
+      const typingExplicit = typeof b.typing === 'boolean';
+      const secondsExplicit = typeof b.typing_seconds === 'number';
+      const typingEnabled = typingExplicit ? b.typing : secondsExplicit ? b.typing_seconds > 0 : sender.typingEnabled;
+      const typingDelayMs = !typingEnabled ? 0 : secondsExplicit ? Math.round(b.typing_seconds * 1000) : calculateTypingSeconds(text, sender.typingMaxSeconds) * 1000;
       const optedOut = await prisma.heatingOptOut.findUnique({ where: { senderId_phoneE164: { senderId, phoneE164: recipient.phoneE164 } } });
       if (optedOut) return err('opted_out', 'Este destinatário solicitou o cancelamento.', 403);
       const day = new Date(); day.setUTCHours(0, 0, 0, 0);
       const count = await prisma.heatingMessage.count({ where: { senderId, sentAt: { gte: day }, status: { in: ['sent', 'delivered', 'read'] } } });
       if (count >= sender.dailyLimit) return err('daily_limit', 'O limite diário deste remetente foi atingido.', 429);
-      let message; try { message = await prisma.heatingMessage.create({ data: { recipientId, senderId, text, idempotencyKey: idem } }); }
+      let message; try { message = await prisma.heatingMessage.create({ data: { recipientId, senderId, text, idempotencyKey: idem, typingDelayMs } }); }
       catch (e) { if (typeof e === 'object' && e && 'code' in e && e.code === 'P2002') { const duplicate = await prisma.heatingMessage.findUnique({ where: { idempotencyKey: idem } }); if (duplicate) return NextResponse.json({ message_id: duplicate.id, status: duplicate.status }); } throw e; }
       await prisma.heatingAuditLog.create({ data: { action: 'message_queued', entityType: 'message', entityId: message.id, metadata: { apiKeyId: keyId, senderId, recipientId } } });
       const delivered = await sendQueued(message.id);

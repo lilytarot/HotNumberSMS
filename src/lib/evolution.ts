@@ -20,7 +20,7 @@ function apiBase() {
   return value.replace(/\/+$/, '');
 }
 
-export async function evolutionRequest<T = any>(path: string, init: RequestInit = {}): Promise<T> {
+export async function evolutionRequest<T = any>(path: string, init: RequestInit = {}, timeoutMs = 15_000): Promise<T> {
   const key = process.env.EVOLUTION_API_KEY?.trim();
   if (!key) throw new EvolutionError('notConfigured', 'Configure EVOLUTION_API_KEY no servidor.');
   let response: Response;
@@ -29,7 +29,7 @@ export async function evolutionRequest<T = any>(path: string, init: RequestInit 
       ...init,
       headers: { apikey: key, Accept: 'application/json', 'User-Agent': 'HotNumberSMS/1.0 Evolution-Integration', ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
       cache: 'no-store',
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
     throw new EvolutionError('offline', 'A Evolution API está indisponível. Confira o notebook e o Cloudflare Tunnel.', 503);
@@ -93,4 +93,34 @@ export async function sendEvolutionText(providerName: string, phoneE164: string,
     method: 'POST',
     body: JSON.stringify({ number: phoneE164.replace(/\D/g, ''), text }),
   });
+}
+
+export function calculateTypingSeconds(text: string, maxSeconds = 8) {
+  const safeMaximum = Math.min(10, Math.max(2, Math.floor(maxSeconds)));
+  return Math.min(safeMaximum, Math.max(2, Math.ceil(text.length / 40)));
+}
+
+export async function sendEvolutionPresence(providerName: string, phoneE164: string, delayMs: number) {
+  if (!Number.isInteger(delayMs) || delayMs < 1 || delayMs > 10_000) {
+    throw new EvolutionError('invalidPresenceDelay', 'O tempo de digitação deve ser entre 1 e 10 segundos.');
+  }
+  return evolutionRequest(`/chat/sendPresence/${encodeURIComponent(providerName)}`, {
+    method: 'POST',
+    body: JSON.stringify({ number: phoneE164.replace(/\D/g, ''), presence: 'composing', delay: delayMs }),
+  }, Math.min(12_000, delayMs + 2_000));
+}
+
+export async function sendEvolutionTextWithTyping(providerName: string, phoneE164: string, text: string, typingDelayMs: number) {
+  if (typingDelayMs > 0) {
+    try {
+      await sendEvolutionPresence(providerName, phoneE164, typingDelayMs);
+    } catch (error) {
+      console.warn('Evolution composing presence failed; continuing with text delivery.', {
+        instance: providerName,
+        code: error instanceof EvolutionError ? error.code : 'unknown',
+        status: error instanceof EvolutionError ? error.status : undefined,
+      });
+    }
+  }
+  return sendEvolutionText(providerName, phoneE164, text);
 }

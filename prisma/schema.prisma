@@ -211,26 +211,28 @@ model RecipientNumberChange {
 }
 
 model SenderInstance {
-  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  createdByUserId String           @map("created_by_user_id") @db.Uuid
-  providerName    String           @unique @map("provider_name")
-  label           String
-  countryCode     String           @map("country_code") @db.VarChar(2)
-  language        String
-  brand           String
-  connectedPhone  String?          @map("connected_phone")
-  status          String           @default("aguardando_qr")
-  dailyLimit      Int              @default(50) @map("daily_limit")
-  sendsPaused     Boolean          @default(false) @map("sends_paused")
-  lastActivityAt  DateTime?        @map("last_activity_at") @db.Timestamptz(6)
-  lastSyncedAt    DateTime?        @map("last_synced_at") @db.Timestamptz(6)
-  lastError       String?          @map("last_error")
-  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy       AppUser          @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
-  messages        HeatingMessage[]
-  inboxEvents     InboxEvent[]
-  optOuts         HeatingOptOut[]
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdByUserId  String           @map("created_by_user_id") @db.Uuid
+  providerName     String           @unique @map("provider_name")
+  label            String
+  countryCode      String           @map("country_code") @db.VarChar(2)
+  language         String
+  brand            String
+  connectedPhone   String?          @map("connected_phone")
+  status           String           @default("aguardando_qr")
+  dailyLimit       Int              @default(50) @map("daily_limit")
+  sendsPaused      Boolean          @default(false) @map("sends_paused")
+  typingEnabled    Boolean          @default(true) @map("typing_enabled")
+  typingMaxSeconds Int              @default(8) @map("typing_max_seconds")
+  lastActivityAt   DateTime?        @map("last_activity_at") @db.Timestamptz(6)
+  lastSyncedAt     DateTime?        @map("last_synced_at") @db.Timestamptz(6)
+  lastError        String?          @map("last_error")
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy        AppUser          @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
+  messages         HeatingMessage[]
+  inboxEvents      InboxEvent[]
+  optOuts          HeatingOptOut[]
 
   @@index([status, sendsPaused])
   @@map("sender_instances")
@@ -246,6 +248,7 @@ model HeatingMessage {
   idempotencyKey    String          @unique @map("idempotency_key")
   providerMessageId String?         @map("provider_message_id")
   attemptCount      Int             @default(0) @map("attempt_count")
+  typingDelayMs     Int             @default(0) @map("typing_delay_ms")
   nextAttemptAt     DateTime?       @map("next_attempt_at") @db.Timestamptz(6)
   lastError         String?         @map("last_error")
   createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
