@@ -1,6 +1,6 @@
 # HotNumber — revenda de ativações SMS
 
-Aplicação Next.js para Vercel, com cadastro/login de clientes, catálogo de ofertas da loja, compra de ativações, consulta de OTP, cancelamento e carteira pré-paga. A integração de pagamento Pix ficou para a próxima etapa, conforme combinado. O saldo pode ser ajustado manualmente por um administrador no Supabase enquanto o gateway não está integrado.
+Aplicação Next.js para Vercel, com cadastro/login de clientes, catálogo de ofertas da loja, compra de ativações, consulta de OTP, cancelamento e carteira pré-paga. A carteira aceita recargas exclusivamente por Pix via SyncPay.
 
 ## Serviços necessários
 
@@ -44,6 +44,9 @@ Preencha as variáveis do `.env.local`:
 - `NEXT_PUBLIC_DEMO_MODE=false`: ativa login, cadastro e painel conectados ao banco.
 - `NEXT_PUBLIC_SITE_URL`: origem da aplicação, usada para montar links de recuperação.
 - `SMTP_USER`/`SMTP_FROM_EMAIL`: remetente Gmail `hotnumbersms@gmail.com`; `SMTP_APP_PASSWORD`: senha de app Google, não a senha normal da conta.
+- `SYNCPAY_CLIENT_ID` e `SYNCPAY_CLIENT_SECRET`: credenciais privadas da API SyncPay; ficam somente no servidor.
+- `SYNCPAY_WEBHOOK_URL`: rota pública de confirmação. O exemplo já aponta para `https://hotnumbersms.vercel.app/api/payments/syncpay/webhook`.
+- `SYNCPAY_WEBHOOK_SECRET`: segredo de assinatura retornado uma única vez quando o webhook é criado.
 
 A vitrine mostra apenas WhatsApp e Telegram. Os preços SmsFull são retornados em reais; a margem configurada no perfil do cliente é aplicada no servidor.
 
@@ -55,6 +58,16 @@ A vitrine mostra apenas WhatsApp e Telegram. Os preços SmsFull são retornados 
 
 O cadastro exige confirmação do e-mail do cliente por um link de uso único válido por 24 horas. A recuperação de senha envia ao mesmo e-mail cadastrado um link de uso único válido por 30 minutos. Ambos são enviados por `hotnumbersms@gmail.com` via SMTP Gmail. A área Admin credita saldo e grava o histórico por uma rota protegida pela sessão JWT e pelo perfil administrador. O sistema usa transações Prisma para debitar o saldo e gravar a ativação em uma única operação atômica. Cancelamentos elegíveis devolvem o valor debitado. O token e os identificadores da integração ficam no servidor; o cliente recebe apenas catálogo e valores da loja.
 
-## Estado do Pix
+## SyncPay Pix e webhook
 
-A carteira já existe e o histórico registra ajustes e compras, mas não cria cobranças Pix nesta versão. A integração SigiloPay será adicionada depois que a documentação da API for fornecida. Não configure credenciais de gateway no navegador.
+O sistema cria cobranças Pix a partir de R$ 1,00, mostra o QR Code e o código copia e cola, e credita a carteira somente depois de uma confirmação `transaction.updated` assinada, com valor correspondente e status `completed`. O webhook deduplica eventos pelo `event_id`. O botão de verificação manual é apenas contingência e respeita o limite de cinco consultas da SyncPay. CPF e telefone são enviados para a SyncPay na criação da cobrança e não são persistidos pela HotNumber.
+
+Para cadastrar o webhook automaticamente:
+
+1. Publique a aplicação na Vercel para que a rota pública esteja acessível.
+2. Preencha no `.env.local` `SYNCPAY_CLIENT_ID` e `SYNCPAY_CLIENT_SECRET`. Confirme `SYNCPAY_WEBHOOK_URL` com o domínio de produção.
+3. Execute `npm run syncpay:webhook`. O script solicita um token temporário, cria o webhook com evento `transaction` para todos os produtos e salva o segredo de assinatura em `SYNCPAY_WEBHOOK_SECRET` no `.env.local`, sem exibi-lo.
+4. Na Vercel, em **Settings → Environment Variables**, cadastre `SYNCPAY_CLIENT_ID`, `SYNCPAY_CLIENT_SECRET` e `SYNCPAY_WEBHOOK_SECRET` para **Production**. Para o último, copie o valor de `SYNCPAY_WEBHOOK_SECRET` do `.env.local`. Mantenha os três como variáveis privadas e faça um novo deploy.
+5. Na SyncPay, confira em **Webhooks** o evento `transaction`, a URL `https://hotnumbersms.vercel.app/api/payments/syncpay/webhook` e o teste de entrega. A resposta esperada é HTTP 200. Se o teste ocorreu antes do segredo estar configurado na Vercel, use **Enviar teste** depois do deploy.
+
+O webhook oficial pode enviar eventos de Pix ou cartão; a loja só processa eventos `pix`. O campo `SYNCPAY_WEBHOOK_SECRET` é diferente do `SYNCPAY_CLIENT_SECRET`. Se o segredo do webhook for perdido, crie outro ou rotacione o segredo no painel da SyncPay e atualize a variável na Vercel.

@@ -61,6 +61,7 @@ model Profile {
   user          AppUser             @relation(fields: [id], references: [id], onDelete: Cascade)
   activations   Activation[]
   transactions  WalletTransaction[]
+  pixPayments   PixPayment[]
 
   @@map("profiles")
   @@schema("public")
@@ -92,11 +93,42 @@ model WalletTransaction {
   kind         String
   description  String
   activationId String?     @map("activation_id") @db.Uuid
+  pixPaymentId String?     @unique @map("pix_payment_id") @db.Uuid
   createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   user         Profile     @relation(fields: [userId], references: [id], onDelete: Cascade)
   activation   Activation? @relation(fields: [activationId], references: [id], onDelete: SetNull)
+  pixPayment   PixPayment? @relation(fields: [pixPaymentId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt(sort: Desc)])
   @@map("wallet_transactions")
+  @@schema("public")
+}
+
+model PixPayment {
+  id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String             @map("user_id") @db.Uuid
+  syncpayIdentifier String?            @unique @map("syncpay_identifier")
+  amountCents       BigInt             @map("amount_cents")
+  pixCode           String?            @map("pix_code")
+  status            String             @default("creating")
+  statusCheckCount  Int                @default(0) @map("status_check_count")
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  paidAt            DateTime?          @map("paid_at") @db.Timestamptz(6)
+  user              Profile            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  walletTransaction WalletTransaction?
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([status, createdAt])
+  @@map("pix_payments")
+  @@schema("public")
+}
+
+model SyncPayWebhookEvent {
+  eventId            String   @id @map("event_id")
+  eventName          String   @map("event_name")
+  paymentReferenceId String?  @map("payment_reference_id")
+  receivedAt         DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
+
+  @@map("syncpay_webhook_events")
   @@schema("public")
 }

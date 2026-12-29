@@ -86,6 +86,20 @@ create table if not exists public.activations (
 );
 create index if not exists activations_user_status_idx on public.activations(user_id, status, created_at desc);
 
+create table if not exists public.pix_payments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  syncpay_identifier text unique,
+  amount_cents bigint not null check (amount_cents >= 100),
+  pix_code text,
+  status text not null default 'creating',
+  status_check_count integer not null default 0,
+  created_at timestamptz not null default now(),
+  paid_at timestamptz
+);
+create index if not exists pix_payments_user_created_idx on public.pix_payments(user_id, created_at desc);
+create index if not exists pix_payments_status_created_idx on public.pix_payments(status, created_at);
+
 create table if not exists public.wallet_transactions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
@@ -93,9 +107,18 @@ create table if not exists public.wallet_transactions (
   kind text not null check (kind in ('purchase','refund','topup','adjustment')),
   description text not null,
   activation_id uuid references public.activations(id) on delete set null,
+  pix_payment_id uuid unique references public.pix_payments(id) on delete set null,
   created_at timestamptz not null default now()
 );
+alter table public.wallet_transactions add column if not exists pix_payment_id uuid unique references public.pix_payments(id) on delete set null;
 create index if not exists wallet_transactions_user_idx on public.wallet_transactions(user_id, created_at desc);
+
+create table if not exists public.syncpay_webhook_events (
+  event_id text primary key,
+  event_name text not null,
+  payment_reference_id text,
+  received_at timestamptz not null default now()
+);
 
 drop trigger if exists on_auth_user_created on auth.users;
 drop function if exists public.handle_new_user();
@@ -156,6 +179,8 @@ alter table public.email_verification_tokens enable row level security;
 alter table public.profiles enable row level security;
 alter table public.activations enable row level security;
 alter table public.wallet_transactions enable row level security;
+alter table public.pix_payments enable row level security;
+alter table public.syncpay_webhook_events enable row level security;
 
 drop policy if exists "read own profile" on public.profiles;
 create policy "read own profile" on public.profiles for select using (auth.uid() = id);
