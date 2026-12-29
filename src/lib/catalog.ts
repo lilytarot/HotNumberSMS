@@ -20,6 +20,29 @@ export type StoreOffer = {
   available: number;
 };
 
+function mapOffer(country: Country, service: Service, markupPercent: number): StoreOffer {
+  return {
+    service: service.code.toLowerCase() as 'wa' | 'tg',
+    serviceId: Number(service.id),
+    country: Number(country.id),
+    countryName: country.name,
+    flagCode: countryFlagCode(country.emoji),
+    retailPriceBrl: Number((Number(service.price) * (1 + markupPercent / 100)).toFixed(2)),
+    available: Number(service.available),
+  };
+}
+
+/** Fetch just the selected country/service without Next's data cache before charging. */
+export async function getFreshStoreOffer(markupPercent: number, serviceCode: 'wa' | 'tg', countryId: number): Promise<StoreOffer | null> {
+  const countries = await smsfull<Country[]>('/countries', { cache: 'no-store' });
+  const country = countries.find((item) => Number(item.id) === countryId);
+  if (!country) return null;
+  const services = await smsfull<Service[]>(`/services?countryId=${countryId}`, { cache: 'no-store' });
+  const service = services.find((item) => item.code.toLowerCase() === serviceCode);
+  if (!service || Number(service.available) < 1 || Number(service.price) <= 0) return null;
+  return mapOffer(country, service, markupPercent);
+}
+
 export async function getStoreOffers(markupPercent: number): Promise<StoreOffer[]> {
   const catalogCache = { cache: 'force-cache' as RequestCache, next: { revalidate: 45 } };
   const countries = await smsfull<Country[]>('/countries', catalogCache);
@@ -28,15 +51,7 @@ export async function getStoreOffers(markupPercent: number): Promise<StoreOffer[
     return services
       .filter((service) => ['wa', 'tg'].includes(service.code.toLowerCase()))
       .filter((service) => Number(service.available) > 0 && Number(service.price) > 0)
-      .map((service) => ({
-        service: service.code.toLowerCase() as 'wa' | 'tg',
-        serviceId: Number(service.id),
-        country: Number(country.id),
-        countryName: country.name,
-        flagCode: countryFlagCode(country.emoji),
-        retailPriceBrl: Number((Number(service.price) * (1 + markupPercent / 100)).toFixed(2)),
-        available: Number(service.available),
-      }));
+      .map((service) => mapOffer(country, service, markupPercent));
   }));
   return offersByCountry.flat();
 }

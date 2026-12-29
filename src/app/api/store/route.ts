@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getStoreOffers } from '@/lib/catalog';
+import { getFreshStoreOffer, getStoreOffers, type StoreOffer } from '@/lib/catalog';
 import { getSessionUser } from '@/lib/auth';
 import { SmsFullError, smsfull } from '@/lib/smsfull';
 import { prisma } from '@/lib/prisma';
 
-function publicError(error: unknown) {
+function publicError(error: unknown, offer?: StoreOffer | null) {
   if (error instanceof SmsFullError) {
     const messages: Record<string, string> = {
       notConfigured: 'A loja ainda não está configurada para vender números.',
@@ -18,7 +18,7 @@ function publicError(error: unknown) {
       activationNotResendable: 'Ainda não é possível solicitar outro SMS.',
       notFound: 'Ativação não encontrada.',
     };
-    return NextResponse.json({ error: messages[error.code] || 'Não foi possível concluir agora. Tente novamente.' }, { status: error.code === 'insufficientBalance' ? 503 : 502 });
+    return NextResponse.json({ error: messages[error.code] || 'Não foi possível concluir agora. Tente novamente.', code: error.code, ...(offer ? { offer } : {}) }, { status: error.code === 'priceChanged' ? 409 : error.code === 'insufficientBalance' ? 503 : 502 });
   }
   return NextResponse.json({ error: 'Não foi possível concluir agora. Tente novamente.' }, { status: 502 });
 }
@@ -99,6 +99,10 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Faça login para continuar' }, { status: 401 });
   let couponReservationId: string | null = null;
   let externalActivationId: string | null = null;
+  let requestedService: 'wa' | 'tg' | null = null;
+  let requestedCountry: number | null = null;
+  let markupPercent: number | null = null;
+  let refreshedOffer: StoreOffer | null = null;
   try {
     const { action, ...payload } = await req.json();
     if (action === 'buy') {
@@ -109,9 +113,16 @@ export async function POST(req: NextRequest) {
       if (couponCode && couponCode !== 'BASEFY15') return NextResponse.json({ error: 'Este cupom não é válido.' }, { status: 400 });
       const profile = await prisma.profile.findUnique({ where: { id: user.id }, select: { markupPercent: true, balanceCents: true } });
       if (!profile) return NextResponse.json({ error: 'Conta não encontrada.' }, { status: 404 });
-      const offer = (await getStoreOffers(Number(profile.markupPercent))).find(item => item.service === service && item.country === country);
+      requestedService = service as 'wa' | 'tg';
+      requestedCountry = country;
+      markupPercent = Number(profile.markupPercent);
+      const offer = await getFreshStoreOffer(markupPercent, requestedService, country);
       if (!offer || offer.available < 1) return NextResponse.json({ error: 'Esta opção não está disponível no momento.' }, { status: 409 });
       const quotedCents = Math.ceil(offer.retailPriceBrl * 100);
+      const expectedPriceCents = Number(payload.expectedPriceCents);
+      if (!Number.isInteger(expectedPriceCents) || expectedPriceCents !== quotedCents) {
+        return NextResponse.json({ error: 'O preço foi atualizado. Confira o novo valor antes de confirmar novamente.', code: 'priceChanged', offer }, { status: 409 });
+      }
       const quotedDiscountCents = couponCode ? quotedCents - Math.ceil(quotedCents * 0.85) : 0;
       if (Number(profile.balanceCents) < quotedCents - quotedDiscountCents) return NextResponse.json({ error: 'Saldo insuficiente para esta compra.' }, { status: 402 });
       if (couponCode) {
@@ -137,6 +148,10 @@ export async function POST(req: NextRequest) {
       if (!activation?.id || !activation.phoneNumber || !Number.isFinite(providerCost) || providerCost <= 0) throw new Error('Invalid activation response');
       const providerCostCents = BigInt(Math.ceil(providerCost * 100));
       const baseChargeCents = Math.ceil(Number(providerCostCents) * (1 + Number(profile.markupPercent) / 100));
+      if (baseChargeCents !== quotedCents) {
+        refreshedOffer = { ...offer, retailPriceBrl: baseChargeCents / 100 };
+        throw new SmsFullError('priceChanged', 'O valor confirmado pelo fornecedor mudou');
+      }
       const chargeCents = BigInt(couponCode ? Math.ceil(baseChargeCents * 0.85) : baseChargeCents);
       const activationId = await prisma.$transaction(async tx => {
         const debit = await tx.profile.updateMany({ where: { id: user.id, balanceCents: { gte: chargeCents } }, data: { balanceCents: { decrement: chargeCents } } });
@@ -162,6 +177,10 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     if (couponReservationId) await prisma.couponRedemption.deleteMany({ where: { id: couponReservationId, status: 'pending' } }).catch(() => undefined);
     if (externalActivationId) await smsfull(`/activations/${encodeURIComponent(externalActivationId)}/cancel`, { method: 'POST' }).catch(() => undefined);
+    if (error instanceof SmsFullError && error.code === 'priceChanged' && requestedService && requestedCountry !== null && markupPercent !== null) {
+      const freshOffer = refreshedOffer || await getFreshStoreOffer(markupPercent, requestedService, requestedCountry).catch(() => null);
+      return publicError(error, freshOffer);
+    }
     return publicError(error);
   }
 }
