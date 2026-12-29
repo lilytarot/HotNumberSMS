@@ -43,8 +43,9 @@ export async function POST(req: NextRequest) {
     if (name.length < 2 || name.length > 120) return NextResponse.json({ error: 'Informe o nome completo do pagador.' }, { status: 400 });
     if (!validCpf(cpf)) return NextResponse.json({ error: 'Confira o CPF informado.' }, { status: 400 });
     if (!/^\d{10,11}$/.test(phone)) return NextResponse.json({ error: 'Informe um telefone com DDD.' }, { status: 400 });
-    const profile = await prisma.profile.findUnique({ where: { id: user.id }, select: { email: true } });
+    const profile = await prisma.profile.findUnique({ where: { id: user.id }, select: { email: true, isAdmin: true } });
     if (!profile) return NextResponse.json({ error: 'Conta não encontrada.' }, { status: 404 });
+    if (profile.isAdmin) return NextResponse.json({ error: 'A conta administrativa não pode adicionar saldo à carteira.' }, { status: 403 });
 
     const payment = await prisma.pixPayment.create({ data: { userId: user.id, amountCents: BigInt(amountCents), status: 'creating' }, select: { id: true } });
     try {

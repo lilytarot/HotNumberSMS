@@ -112,6 +112,8 @@ async function refundActivation(id: string, userId: string) {
 export async function POST(req: NextRequest) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: 'Faça login para continuar' }, { status: 401 });
+  const adminProfile = await prisma.profile.findUnique({ where: { id: user.id }, select: { isAdmin: true } });
+  if (adminProfile?.isAdmin) return NextResponse.json({ error: 'A conta administrativa não pode comprar ativações.' }, { status: 403 });
   let couponReservationId: string | null = null;
   let externalActivationId: string | null = null;
   let requestedService: 'wa' | 'tg' | null = null;

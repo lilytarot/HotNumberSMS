@@ -22,10 +22,11 @@ export async function POST(req: NextRequest) {
     if (!/^\d{10,11}$/.test(phone)) return NextResponse.json({ error: 'Informe um telefone com DDD.' }, { status: 400 });
     const [plan, profile] = await Promise.all([
       prisma.heatingPlan.findFirst({ where: { id: planId, active: true } }),
-      prisma.profile.findUnique({ where: { id: user.id }, select: { email: true } }),
+      prisma.profile.findUnique({ where: { id: user.id }, select: { email: true, isAdmin: true } }),
     ]);
     if (!plan) return NextResponse.json({ error: 'Plano não encontrado.' }, { status: 404 });
     if (!profile) return NextResponse.json({ error: 'Conta não encontrada.' }, { status: 404 });
+    if (profile.isAdmin) return NextResponse.json({ error: 'A conta administrativa não pode contratar planos.' }, { status: 403 });
     const amountCents = Number(plan.priceCents);
     const now = new Date();
     const intent = await prisma.$transaction(async (tx) => {
