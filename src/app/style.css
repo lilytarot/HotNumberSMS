@@ -91,6 +91,10 @@ footer{color:#8b847d}
 .country-pagination button{min-height:37px;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 10px;border:1px solid #eaded2;border-radius:9px;background:#fff;color:#c94d0c;font-size:11px;font-weight:700}
 .country-pagination button:hover:not(:disabled){background:#fff5e9;border-color:#FF8C00}
 .country-pagination button:disabled{cursor:not-allowed;opacity:.42}
+.activation-action{min-height:36px;display:flex;align-items:center;justify-content:center;padding:0 11px;border:1px solid;border-radius:9px;background:#fff;font-size:11px;font-weight:800;white-space:nowrap}
+.activation-cancel{border-color:#f0c8bd;color:#b83c25}.activation-cancel:hover:not(:disabled){background:#fff3ef;border-color:#df8a76}
+.activation-finish{border-color:#f2d3b3;color:#bd4c0b}.activation-finish:hover:not(:disabled){background:#fff6ed;border-color:#e9a46d}
+.activation-action:disabled{cursor:wait;opacity:.55}
 @media(max-width:600px){.country-flag{width:59px;height:44px;font-size:37px}.country-card{min-height:151px}.selected-country .country-flag{width:56px;height:44px;font-size:37px}.country-search{max-width:none;height:46px;margin-bottom:11px}.country-pagination{align-items:stretch;flex-direction:column}.country-pagination>span{text-align:center}.country-pagination>div{justify-content:space-between}.country-pagination strong{flex:1}.country-pagination button{min-height:40px;padding:0 8px}}
 .mobile-nav{display:none}
 .country-flag{display:block;width:102px;height:76px;object-fit:cover;border:1px solid #e7e2dc;border-radius:10px;background:#f4f1ed;box-shadow:0 5px 13px #17171712}
