@@ -1,0 +1,120 @@
+openapi: 3.1.0
+info:
+  title: HotNumber Muse API
+  version: 1.0.0
+  description: API para assinaturas, destinatários consentidos, remetentes, mensagens e inbox.
+servers:
+  - url: https://www.hotnumbersms.shop/api/v1
+security:
+  - MuseBearer: []
+components:
+  securitySchemes:
+    MuseBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: hnm_...
+paths:
+  /health:
+    get:
+      security: []
+      summary: Health check
+      responses:
+        '200': { description: API disponível }
+  /plans:
+    get:
+      summary: Planos ativos
+      responses:
+        '200': { description: Lista de planos }
+  /subscriptions:
+    get:
+      summary: Assinaturas
+      responses:
+        '200': { description: Assinaturas e clientes }
+  /recipients:
+    get:
+      summary: Destinatários cadastrados
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, default: active }
+      responses:
+        '200': { description: Destinatários e dias restantes }
+  /recipients/{id}:
+    get:
+      summary: Detalhe do destinatário e assinatura
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Detalhe }
+        '404': { description: Não encontrado }
+  /recipients/{id}/opt-out:
+    post:
+      summary: Registrar opt-out e bloquear envios
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Opt-out registrado }
+  /senders:
+    get:
+      summary: Remetentes
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [connected] }
+      responses:
+        '200': { description: Remetentes conectados }
+  /messages:
+    post:
+      summary: Enfileirar e tentar enviar mensagem autorizada
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recipient_id, sender_id, text, idempotency_key]
+              properties:
+                recipient_id: { type: string, format: uuid }
+                sender_id: { type: string, format: uuid }
+                text: { type: string, maxLength: 4000 }
+                idempotency_key: { type: string }
+      responses:
+        '202': { description: Estado queued ou sent }
+  /messages/{id}:
+    get:
+      summary: Consultar estado da mensagem
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: queued, sent, delivered, read ou failed }
+  /inbox:
+    get:
+      summary: Respostas não confirmadas
+      parameters:
+        - in: query
+          name: since_id
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 50, maximum: 100 }
+      responses:
+        '200': { description: Eventos e cursor }
+  /inbox/{id}/ack:
+    post:
+      summary: Confirmar processamento de resposta
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Evento confirmado }
