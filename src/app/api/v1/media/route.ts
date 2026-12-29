@@ -3,7 +3,7 @@ import { parseBuffer } from 'music-metadata';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { MEDIA_ACCOUNT_QUOTA_BYTES, MEDIA_MAX_BYTES, MEDIA_UPLOADS_PER_MINUTE, detectMediaType, safeOriginalName } from '@/lib/media-validation';
-import { createPrivateUploadUrl, uploadPrivateMedia } from '@/lib/media-storage';
+import { createPrivateUploadUrl, MediaStorageError, uploadPrivateMedia } from '@/lib/media-storage';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -71,7 +71,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ media_id: media.id, media_type: media.mediaType, mimetype: media.mimeType, size: Number(media.byteSize), original_name: media.originalName, duration_seconds: media.durationSeconds, created_at: media.createdAt, status: media.status }, { status: 201 });
     } catch (error) { throw error; }
   } catch (error) {
-    const message = error instanceof Error && error.name === 'MediaStorageError' ? error.message : 'Não foi possível salvar a mídia. Confira a configuração do armazenamento privado.';
-    return fail('media_storage_unavailable', message, 503);
+    if (error instanceof MediaStorageError) {
+      console.error('muse_media_upload_failed', { category: error.category, operation: error.operation, status: error.status });
+    } else if (typeof error === 'object' && error && 'code' in error && (error.code === 'P2021' || error.code === 'P2022')) {
+      console.error('muse_media_database_schema_missing', { prismaCode: error.code });
+    } else {
+      console.error('muse_media_upload_failed', { category: 'application_error', errorType: error instanceof Error ? error.name : 'unknown' });
+    }
+    return fail('media_storage_unavailable', 'O armazenamento privado de mídias está indisponível.', 503);
   }
 }

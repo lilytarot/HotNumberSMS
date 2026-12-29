@@ -20,8 +20,9 @@ describe('Supabase private storage credentials', () => {
     globalThis.fetch = vi.fn(async (_input, init) => { calls.push(init || {}); return new Response('{}', { status: 200 }); }) as typeof fetch;
     await uploadPrivateMedia('key/media', new Uint8Array([1, 2]), 'image/png');
     expect(calls).toHaveLength(2);
-    expect((calls[1].headers as Record<string, string>).apikey).toBe('sb_secret_example');
-    expect((calls[1].headers as Record<string, string>).Authorization).toBeUndefined();
+    const headers = new Headers(calls[1].headers);
+    expect(headers.get('apikey')).toBe('sb_secret_example');
+    expect(headers.get('Authorization')).toBeNull();
   });
 
   it('continues to send legacy service_role JWT as apikey and bearer', async () => {
@@ -30,7 +31,17 @@ describe('Supabase private storage credentials', () => {
     const calls: RequestInit[] = [];
     globalThis.fetch = vi.fn(async (_input, init) => { calls.push(init || {}); return new Response('{}', { status: 200 }); }) as typeof fetch;
     await uploadPrivateMedia('key/media', new Uint8Array([1, 2]), 'image/png');
-    expect((calls[1].headers as Record<string, string>).apikey).toBe('eyJlegacy-service-role');
-    expect((calls[1].headers as Record<string, string>).Authorization).toBe('Bearer eyJlegacy-service-role');
+    const headers = new Headers(calls[1].headers);
+    expect(headers.get('apikey')).toBe('eyJlegacy-service-role');
+    expect(headers.get('Authorization')).toBe('Bearer eyJlegacy-service-role');
+  });
+
+  it('rejects an unrecognized key format before making a provider request', async () => {
+    process.env.SUPABASE_URL = 'https://project.supabase.co';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'unrecognized-key-format';
+    const fetchMock = vi.fn();
+    globalThis.fetch = fetchMock as typeof fetch;
+    await expect(uploadPrivateMedia('key/media', new Uint8Array([1, 2]), 'image/png')).rejects.toMatchObject({ category: 'credentials_rejected', operation: 'configuration' });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
