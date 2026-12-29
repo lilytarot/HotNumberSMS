@@ -7,3 +7,4 @@ node_modules/
 npm-debug.log*
 *.tsbuildinfo
 c3ddd976-093e-4021-b961-adc8b9a177b4.png
+.vercel
