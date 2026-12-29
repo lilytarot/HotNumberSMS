@@ -27,7 +27,7 @@ export async function evolutionRequest<T = any>(path: string, init: RequestInit 
   try {
     response = await fetch(`${apiBase()}${path}`, {
       ...init,
-      headers: { apikey: key, Accept: 'application/json', ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
+      headers: { apikey: key, Accept: 'application/json', 'User-Agent': 'HotNumberSMS/1.0 Evolution-Integration', ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
       cache: 'no-store',
       signal: AbortSignal.timeout(15_000),
     });
