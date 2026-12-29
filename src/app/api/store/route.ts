@@ -28,6 +28,19 @@ export async function GET(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Faça login para continuar' }, { status: 401 });
   try {
     const action = req.nextUrl.searchParams.get('action');
+    if (action === 'coupon') {
+      const code = String(req.nextUrl.searchParams.get('code') || '').trim().toUpperCase();
+      if (code !== 'BASEFY15') return NextResponse.json({ error: 'Este cupom não é válido.' }, { status: 400 });
+      const staleBefore = new Date(Date.now() - 10 * 60 * 1000);
+      await prisma.couponRedemption.deleteMany({ where: { userId: user.id, couponCode: code, status: 'pending', createdAt: { lt: staleBefore } } });
+      const [previousPurchases, redemption] = await Promise.all([
+        prisma.activation.count({ where: { userId: user.id } }),
+        prisma.couponRedemption.findUnique({ where: { userId_couponCode: { userId: user.id, couponCode: code } }, select: { status: true } }),
+      ]);
+      if (previousPurchases > 0) return NextResponse.json({ error: 'Este cupom vale somente na primeira compra da conta.' }, { status: 409 });
+      if (redemption) return NextResponse.json({ error: 'Este cupom já foi utilizado nesta conta.' }, { status: 409 });
+      return NextResponse.json({ valid: true, code, discount_percent: 15 });
+    }
     if (action === 'offers') {
       const profile = await prisma.profile.findUnique({ where: { id: user.id }, select: { markupPercent: true } });
       if (!profile) return NextResponse.json({ error: 'Conta não encontrada.' }, { status: 404 });
@@ -84,30 +97,56 @@ async function refundActivation(id: string, userId: string) {
 export async function POST(req: NextRequest) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: 'Faça login para continuar' }, { status: 401 });
+  let couponReservationId: string | null = null;
+  let externalActivationId: string | null = null;
   try {
     const { action, ...payload } = await req.json();
     if (action === 'buy') {
       const service = String(payload.service || '').toLowerCase();
       const country = Number(payload.country);
+      const couponCode = String(payload.couponCode || '').trim().toUpperCase();
       if (!['wa', 'tg'].includes(service) || !Number.isInteger(country) || country < 0 || country > 999) return NextResponse.json({ error: 'Selecione serviço e país' }, { status: 400 });
+      if (couponCode && couponCode !== 'BASEFY15') return NextResponse.json({ error: 'Este cupom não é válido.' }, { status: 400 });
       const profile = await prisma.profile.findUnique({ where: { id: user.id }, select: { markupPercent: true, balanceCents: true } });
       if (!profile) return NextResponse.json({ error: 'Conta não encontrada.' }, { status: 404 });
       const offer = (await getStoreOffers(Number(profile.markupPercent))).find(item => item.service === service && item.country === country);
       if (!offer || offer.available < 1) return NextResponse.json({ error: 'Esta opção não está disponível no momento.' }, { status: 409 });
-      if (Number(profile.balanceCents) < Math.ceil(offer.retailPriceBrl * 100)) return NextResponse.json({ error: 'Saldo insuficiente para esta compra.' }, { status: 402 });
+      const quotedCents = Math.ceil(offer.retailPriceBrl * 100);
+      const quotedDiscountCents = couponCode ? quotedCents - Math.ceil(quotedCents * 0.85) : 0;
+      if (Number(profile.balanceCents) < quotedCents - quotedDiscountCents) return NextResponse.json({ error: 'Saldo insuficiente para esta compra.' }, { status: 402 });
+      if (couponCode) {
+        const staleBefore = new Date(Date.now() - 10 * 60 * 1000);
+        await prisma.couponRedemption.deleteMany({ where: { userId: user.id, couponCode, status: 'pending', createdAt: { lt: staleBefore } } });
+        const [previousPurchases, redemption] = await Promise.all([
+          prisma.activation.count({ where: { userId: user.id } }),
+          prisma.couponRedemption.findUnique({ where: { userId_couponCode: { userId: user.id, couponCode } }, select: { id: true } }),
+        ]);
+        if (previousPurchases > 0) return NextResponse.json({ error: 'Este cupom vale somente na primeira compra da conta.' }, { status: 409 });
+        if (redemption) return NextResponse.json({ error: 'Este cupom já foi utilizado ou está sendo processado nesta conta.' }, { status: 409 });
+        try {
+          const reservation = await prisma.couponRedemption.create({ data: { userId: user.id, couponCode }, select: { id: true } });
+          couponReservationId = reservation.id;
+        } catch (error) {
+          if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') return NextResponse.json({ error: 'Este cupom já foi utilizado ou está sendo processado nesta conta.' }, { status: 409 });
+          throw error;
+        }
+      }
       const activation = await smsfull<any>('/activations', { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ serviceId: offer.serviceId, countryId: country }) });
-      const providerCost = Number(activation.price);
+      if (activation?.id) externalActivationId = String(activation.id);
+      const providerCost = Number(activation?.price);
       if (!activation?.id || !activation.phoneNumber || !Number.isFinite(providerCost) || providerCost <= 0) throw new Error('Invalid activation response');
       const providerCostCents = BigInt(Math.ceil(providerCost * 100));
-      const chargeCents = BigInt(Math.ceil(Number(providerCostCents) * (1 + Number(profile.markupPercent) / 100)));
+      const baseChargeCents = Math.ceil(Number(providerCostCents) * (1 + Number(profile.markupPercent) / 100));
+      const chargeCents = BigInt(couponCode ? Math.ceil(baseChargeCents * 0.85) : baseChargeCents);
       const activationId = await prisma.$transaction(async tx => {
         const debit = await tx.profile.updateMany({ where: { id: user.id, balanceCents: { gte: chargeCents } }, data: { balanceCents: { decrement: chargeCents } } });
         if (debit.count !== 1) throw new Error('Saldo insuficiente');
         const item = await tx.activation.create({ data: { userId: user.id, providerId: String(activation.id), phone: String(activation.phoneNumber), service, country, providerCostCents, chargeCents, status: activation.status === 'codeReceived' ? 'received' : 'active' } });
-        await tx.walletTransaction.create({ data: { userId: user.id, amountCents: -chargeCents, kind: 'purchase', description: 'Compra de ativação SMS', activationId: item.id } });
+        await tx.walletTransaction.create({ data: { userId: user.id, amountCents: -chargeCents, kind: 'purchase', description: couponCode ? 'Compra de ativação SMS · cupom BASEFY15 (-15%)' : 'Compra de ativação SMS', activationId: item.id } });
+        if (couponReservationId) await tx.couponRedemption.update({ where: { id: couponReservationId }, data: { activationId: item.id, status: 'redeemed', redeemedAt: new Date() } });
         return item.id;
       });
-      return NextResponse.json({ data: [{ id: activationId, phone: String(activation.phoneNumber), service, country, charge_cents: Number(chargeCents), status: activation.status === 'codeReceived' ? 'received' : 'active' }] }, { status: 201 });
+      return NextResponse.json({ data: [{ id: activationId, phone: String(activation.phoneNumber), service, country, charge_cents: Number(chargeCents), coupon_code: couponCode || null, status: activation.status === 'codeReceived' ? 'received' : 'active' }] }, { status: 201 });
     }
     if ((action === 'cancel' || action === 'finish') && typeof payload.id === 'string') {
       const owned = await prisma.activation.findFirst({ where: { id: payload.id, userId: user.id } });
@@ -120,5 +159,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
     return NextResponse.json({ error: 'Ação inválida' }, { status: 400 });
-  } catch (error) { return publicError(error); }
+  } catch (error) {
+    if (couponReservationId) await prisma.couponRedemption.deleteMany({ where: { id: couponReservationId, status: 'pending' } }).catch(() => undefined);
+    if (externalActivationId) await smsfull(`/activations/${encodeURIComponent(externalActivationId)}/cancel`, { method: 'POST' }).catch(() => undefined);
+    return publicError(error);
+  }
 }

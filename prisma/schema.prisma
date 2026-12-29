@@ -52,16 +52,17 @@ model EmailVerificationToken {
 }
 
 model Profile {
-  id            String              @id @db.Uuid
-  email         String
-  balanceCents  BigInt              @default(0) @map("balance_cents")
-  markupPercent Decimal             @default(35) @map("markup_percent") @db.Decimal(5, 2)
-  isAdmin       Boolean             @default(false) @map("is_admin")
-  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  user          AppUser             @relation(fields: [id], references: [id], onDelete: Cascade)
-  activations   Activation[]
-  transactions  WalletTransaction[]
-  pixPayments   PixPayment[]
+  id                String              @id @db.Uuid
+  email             String
+  balanceCents      BigInt              @default(0) @map("balance_cents")
+  markupPercent     Decimal             @default(35) @map("markup_percent") @db.Decimal(5, 2)
+  isAdmin           Boolean             @default(false) @map("is_admin")
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  user              AppUser             @relation(fields: [id], references: [id], onDelete: Cascade)
+  activations       Activation[]
+  transactions      WalletTransaction[]
+  pixPayments       PixPayment[]
+  couponRedemptions CouponRedemption[]
 
   @@map("profiles")
   @@schema("public")
@@ -80,6 +81,7 @@ model Activation {
   createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   user              Profile             @relation(fields: [userId], references: [id], onDelete: Cascade)
   transactions      WalletTransaction[]
+  couponRedemption  CouponRedemption?
 
   @@index([userId, status, createdAt(sort: Desc)])
   @@map("activations")
@@ -130,5 +132,22 @@ model SyncPayWebhookEvent {
   receivedAt         DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
 
   @@map("syncpay_webhook_events")
+  @@schema("public")
+}
+
+model CouponRedemption {
+  id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String      @map("user_id") @db.Uuid
+  couponCode   String      @map("coupon_code")
+  status       String      @default("pending")
+  activationId String?     @unique @map("activation_id") @db.Uuid
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  redeemedAt   DateTime?   @map("redeemed_at") @db.Timestamptz(6)
+  user         Profile     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activation   Activation? @relation(fields: [activationId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, couponCode])
+  @@index([couponCode, status])
+  @@map("coupon_redemptions")
   @@schema("public")
 }
