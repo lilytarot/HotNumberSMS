@@ -22,7 +22,9 @@ body{background:var(--bg);color:var(--ink);font-family:'DM Sans',sans-serif;lett
 .brand-auth img{display:block;width:100%;height:auto;max-width:250px;object-fit:contain}
 .balance-card{background:linear-gradient(140deg,#201b17,#171717 74%);border:1px solid #FF6A0044;border-radius:15px;padding:16px;margin:0 1px 26px;box-shadow:0 10px 30px #0005}
 .balance-card>small{color:#C7C7C7}.balance-card strong{color:#fff;font-size:24px;letter-spacing:-.9px}
-.balance-card button{color:#FF8C00}.balance-card button:hover{color:#FFC247}
+.balance-card button{width:100%;min-height:40px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;border:0;border-radius:10px;background:linear-gradient(105deg,#E63912,#FF6A00 58%,#FF8C00);box-shadow:0 5px 14px #ff6a0038;color:#fff;font-size:12px;font-weight:800;transition:transform .16s,filter .16s,box-shadow .16s}
+.balance-card button:hover{filter:brightness(1.06);box-shadow:0 7px 18px #ff6a0048;transform:translateY(-1px)}
+.balance-card button span{margin:0;background:none;border:0;padding:0;font-size:12px;font-weight:800}
 .nav-label{color:#88837e;padding-left:11px;letter-spacing:1.35px}
 .nav{height:45px;color:#aaa6a1;border-radius:9px;padding:0 12px;transition:background .18s,color .18s,transform .18s}
 .nav:hover{background:#ffffff0d;color:#fff}
