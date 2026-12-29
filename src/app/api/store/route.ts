@@ -10,7 +10,7 @@ function publicError(error: unknown, offer?: StoreOffer | null) {
       notConfigured: 'A loja ainda não está configurada para vender números.',
       noNumbersAvailable: 'Esta opção acabou de ficar sem números. Atualize o catálogo.',
       insufficientBalance: 'Esta opção está temporariamente indisponível. Tente novamente mais tarde.',
-      priceChanged: 'O preço mudou. Atualize o catálogo e tente novamente.',
+      priceChanged: 'O fornecedor atualizou a oferta, mas não retornou os dados necessários para confirmar o novo preço. Tente novamente em instantes ou escolha outro país.',
       cancelTooEarly: 'O cancelamento ficará disponível 2 minutos após a compra.',
       activationNotCancelable: 'Esta ativação não pode mais ser cancelada.',
       activationNotFinishable: 'A ativação ainda não pode ser finalizada.',
@@ -102,7 +102,7 @@ export async function POST(req: NextRequest) {
   let requestedService: 'wa' | 'tg' | null = null;
   let requestedCountry: number | null = null;
   let markupPercent: number | null = null;
-  let refreshedOffer: StoreOffer | null = null;
+  let refreshedOffer: (StoreOffer & { acceptedCost?: number; providerPriceBrl?: number }) | null = null;
   try {
     const { action, ...payload } = await req.json();
     if (action === 'buy') {
@@ -118,7 +118,15 @@ export async function POST(req: NextRequest) {
       markupPercent = Number(profile.markupPercent);
       const offer = await getFreshStoreOffer(markupPercent, requestedService, country);
       if (!offer || offer.available < 1) return NextResponse.json({ error: 'Esta opção não está disponível no momento.' }, { status: 409 });
-      const quotedCents = Math.ceil(offer.retailPriceBrl * 100);
+      const acceptedCost = payload.acceptedCost === undefined ? null : Number(payload.acceptedCost);
+      const acceptedProviderPrice = payload.acceptedProviderPriceBrl === undefined ? null : Number(payload.acceptedProviderPriceBrl);
+      if ((acceptedCost === null) !== (acceptedProviderPrice === null) || (acceptedCost !== null && (!Number.isFinite(acceptedCost) || acceptedCost < 0 || !Number.isFinite(acceptedProviderPrice) || acceptedProviderPrice! <= 0))) {
+        return NextResponse.json({ error: 'A confirmação do novo preço expirou. Confira o preço atualizado e tente novamente.' }, { status: 400 });
+      }
+      const quoteProviderCents = acceptedProviderPrice === null ? null : Math.ceil(acceptedProviderPrice * 100);
+      const quotedCents = quoteProviderCents === null
+        ? Math.ceil(offer.retailPriceBrl * 100)
+        : Math.ceil(quoteProviderCents * (1 + markupPercent / 100));
       const expectedPriceCents = Number(payload.expectedPriceCents);
       if (!Number.isInteger(expectedPriceCents) || expectedPriceCents !== quotedCents) {
         return NextResponse.json({ error: 'O preço foi atualizado. Confira o novo valor antes de confirmar novamente.', code: 'priceChanged', offer }, { status: 409 });
@@ -142,14 +150,14 @@ export async function POST(req: NextRequest) {
           throw error;
         }
       }
-      const activation = await smsfull<any>('/activations', { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ serviceId: offer.serviceId, countryId: country }) });
+      const activation = await smsfull<any>('/activations', { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ serviceId: offer.serviceId, countryId: country, ...(acceptedCost === null ? {} : { acceptedCost }) }) });
       if (activation?.id) externalActivationId = String(activation.id);
       const providerCost = Number(activation?.price);
       if (!activation?.id || !activation.phoneNumber || !Number.isFinite(providerCost) || providerCost <= 0) throw new Error('Invalid activation response');
       const providerCostCents = BigInt(Math.ceil(providerCost * 100));
       const baseChargeCents = Math.ceil(Number(providerCostCents) * (1 + Number(profile.markupPercent) / 100));
       if (baseChargeCents !== quotedCents) {
-        refreshedOffer = { ...offer, retailPriceBrl: baseChargeCents / 100 };
+        refreshedOffer = { ...offer, retailPriceBrl: baseChargeCents / 100, ...(acceptedCost === null ? {} : { acceptedCost }), providerPriceBrl: providerCost };
         throw new SmsFullError('priceChanged', 'O valor confirmado pelo fornecedor mudou');
       }
       const chargeCents = BigInt(couponCode ? Math.ceil(baseChargeCents * 0.85) : baseChargeCents);
@@ -178,8 +186,18 @@ export async function POST(req: NextRequest) {
     if (couponReservationId) await prisma.couponRedemption.deleteMany({ where: { id: couponReservationId, status: 'pending' } }).catch(() => undefined);
     if (externalActivationId) await smsfull(`/activations/${encodeURIComponent(externalActivationId)}/cancel`, { method: 'POST' }).catch(() => undefined);
     if (error instanceof SmsFullError && error.code === 'priceChanged' && requestedService && requestedCountry !== null && markupPercent !== null) {
-      const freshOffer = refreshedOffer || await getFreshStoreOffer(markupPercent, requestedService, requestedCountry).catch(() => null);
-      return publicError(error, freshOffer);
+      if (refreshedOffer) {
+        return NextResponse.json({ error: 'O fornecedor confirmou outro valor. Confira o preço atualizado antes de tentar novamente.', code: 'priceChanged', offer: refreshedOffer }, { status: 409 });
+      }
+      const providerOffer = (error.details as { offer?: { cost?: unknown; price?: unknown } } | undefined)?.offer;
+      const acceptedCost = Number(providerOffer?.cost);
+      const providerPriceBrl = Number(providerOffer?.price);
+      const currentOffer = await getFreshStoreOffer(markupPercent, requestedService, requestedCountry).catch(() => null);
+      if (currentOffer && Number.isFinite(acceptedCost) && acceptedCost >= 0 && Number.isFinite(providerPriceBrl) && providerPriceBrl > 0) {
+        const retailCents = Math.ceil(Math.ceil(providerPriceBrl * 100) * (1 + markupPercent / 100));
+        return NextResponse.json({ error: 'O fornecedor atualizou o preço. Confira o novo valor e confirme novamente para aceitar.', code: 'priceChanged', offer: { ...currentOffer, retailPriceBrl: retailCents / 100, acceptedCost, providerPriceBrl } }, { status: 409 });
+      }
+      return publicError(error, currentOffer);
     }
     return publicError(error);
   }
