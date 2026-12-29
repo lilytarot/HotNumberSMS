@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
     const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
     await prisma.passwordResetToken.deleteMany({ where: { userId: user.id, usedAt: null } });
     await prisma.passwordResetToken.create({ data: { userId: user.id, tokenHash, expiresAt } });
-    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || req.nextUrl.origin;
+    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://www.hotnumbersms.shop';
     const resetUrl = new URL(`/redefinir-senha?token=${encodeURIComponent(rawToken)}`, baseUrl).toString();
     try {
       await sendPasswordResetEmail(user.email, resetUrl);

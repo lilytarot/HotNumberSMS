@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
     const tokenHash = createHash('sha256').update(rawToken).digest('hex');
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
     await prisma.emailVerificationToken.create({ data: { userId: user.id, tokenHash, expiresAt } });
-    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || req.nextUrl.origin;
+    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://www.hotnumbersms.shop';
     const verificationUrl = new URL(`/api/auth/verify-email?token=${encodeURIComponent(rawToken)}`, baseUrl).toString();
     try {
       await sendAccountVerificationEmail(user.email, verificationUrl);
