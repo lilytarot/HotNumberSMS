@@ -27,7 +27,7 @@ export async function evolutionRequest<T = any>(path: string, init: RequestInit 
   try {
     response = await fetch(`${apiBase()}${path}`, {
       ...init,
-      headers: { apikey: key, Accept: 'application/json', 'User-Agent': 'HotNumberSMS/1.0 Evolution-Integration', ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
+      headers: { apikey: key, Accept: 'application/json', 'User-Agent': 'HotNumberSMS/1.0 Evolution-Integration', ...(init.body && !(init.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
       cache: 'no-store',
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -100,14 +100,32 @@ export function calculateTypingSeconds(text: string, maxSeconds = 8) {
   return Math.min(safeMaximum, Math.max(2, Math.ceil(text.length / 40)));
 }
 
-export async function sendEvolutionPresence(providerName: string, phoneE164: string, delayMs: number) {
+export async function sendEvolutionPresence(providerName: string, phoneE164: string, delayMs: number, presence: 'composing' | 'recording' = 'composing') {
   if (!Number.isInteger(delayMs) || delayMs < 1 || delayMs > 10_000) {
     throw new EvolutionError('invalidPresenceDelay', 'O tempo de digitação deve ser entre 1 e 10 segundos.');
   }
   return evolutionRequest(`/chat/sendPresence/${encodeURIComponent(providerName)}`, {
     method: 'POST',
-    body: JSON.stringify({ number: phoneE164.replace(/\D/g, ''), presence: 'composing', delay: delayMs }),
+    body: JSON.stringify({ number: phoneE164.replace(/\D/g, ''), presence, delay: delayMs }),
   }, Math.min(12_000, delayMs + 2_000));
+}
+
+export async function sendEvolutionMedia(providerName: string, phoneE164: string, bytes: Uint8Array, mimeType: string, mediaType: 'image' | 'video' | 'audio', fileName: string, caption?: string | null) {
+  const form = new FormData();
+  form.set('number', phoneE164.replace(/\D/g, ''));
+  form.set('mediatype', mediaType);
+  form.set('mimetype', mimeType);
+  form.set('fileName', fileName);
+  if (caption) form.set('caption', caption);
+  form.set('file', new Blob([bytes.slice().buffer as ArrayBuffer], { type: mimeType }), fileName);
+  return evolutionRequest<any>(`/message/sendMedia/${encodeURIComponent(providerName)}`, { method: 'POST', body: form }, 60_000);
+}
+
+export async function sendEvolutionVoiceNote(providerName: string, phoneE164: string, bytes: Uint8Array) {
+  return evolutionRequest<any>(`/message/sendWhatsAppAudio/${encodeURIComponent(providerName)}`, {
+    method: 'POST',
+    body: JSON.stringify({ number: phoneE164.replace(/\D/g, ''), audio: Buffer.from(bytes).toString('base64'), encoding: false }),
+  }, 60_000);
 }
 
 export async function sendEvolutionTextWithTyping(providerName: string, phoneE164: string, text: string, typingDelayMs: number) {

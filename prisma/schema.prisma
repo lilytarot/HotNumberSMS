@@ -249,6 +249,10 @@ model HeatingMessage {
   providerMessageId String?         @map("provider_message_id")
   attemptCount      Int             @default(0) @map("attempt_count")
   typingDelayMs     Int             @default(0) @map("typing_delay_ms")
+  mediaId           String?         @map("media_id") @db.Uuid
+  mediaType         String?         @map("media_type")
+  caption           String?
+  voiceNote         Boolean         @default(false) @map("voice_note")
   nextAttemptAt     DateTime?       @map("next_attempt_at") @db.Timestamptz(6)
   lastError         String?         @map("last_error")
   createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -256,6 +260,7 @@ model HeatingMessage {
   sentAt            DateTime?       @map("sent_at") @db.Timestamptz(6)
   sender            SenderInstance  @relation(fields: [senderId], references: [id], onDelete: Cascade)
   recipient         RecipientNumber @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  media             MuseMedia?      @relation(fields: [mediaId], references: [id], onDelete: SetNull)
 
   @@index([status, nextAttemptAt, createdAt])
   @@index([senderId, sentAt])
@@ -294,15 +299,17 @@ model HeatingOptOut {
 }
 
 model MuseApiKey {
-  id          String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  label       String
-  keyPrefix   String             @map("key_prefix")
-  keyHash     String             @unique @map("key_hash")
-  revokedAt   DateTime?          @map("revoked_at") @db.Timestamptz(6)
-  createdById String             @map("created_by_id") @db.Uuid
-  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  lastUsedAt  DateTime?          @map("last_used_at") @db.Timestamptz(6)
-  rateLimits  MuseApiRateLimit[]
+  id              String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  label           String
+  keyPrefix       String               @map("key_prefix")
+  keyHash         String               @unique @map("key_hash")
+  revokedAt       DateTime?            @map("revoked_at") @db.Timestamptz(6)
+  createdById     String               @map("created_by_id") @db.Uuid
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastUsedAt      DateTime?            @map("last_used_at") @db.Timestamptz(6)
+  rateLimits      MuseApiRateLimit[]
+  media           MuseMedia[]
+  mediaRateLimits MuseMediaRateLimit[]
 
   @@index([revokedAt, createdAt])
   @@map("muse_api_keys")
@@ -318,6 +325,39 @@ model MuseApiRateLimit {
   @@id([apiKeyId, windowAt])
   @@index([windowAt])
   @@map("muse_api_rate_limits")
+  @@schema("public")
+}
+
+model MuseMedia {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  apiKeyId        String           @map("api_key_id") @db.Uuid
+  storageKey      String?          @map("storage_key")
+  mediaType       String           @map("media_type")
+  mimeType        String           @map("mime_type")
+  byteSize        BigInt           @map("byte_size")
+  originalName    String           @map("original_name")
+  durationSeconds Float?           @map("duration_seconds")
+  status          String           @default("uploading")
+  uploadExpiresAt DateTime?        @map("upload_expires_at") @db.Timestamptz(6)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  deletedAt       DateTime?        @map("deleted_at") @db.Timestamptz(6)
+  apiKey          MuseApiKey       @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+  messages        HeatingMessage[]
+
+  @@index([apiKeyId, status, createdAt])
+  @@map("muse_media")
+  @@schema("public")
+}
+
+model MuseMediaRateLimit {
+  apiKeyId String     @map("api_key_id") @db.Uuid
+  windowAt DateTime   @map("window_at") @db.Timestamptz(6)
+  count    Int        @default(0)
+  apiKey   MuseApiKey @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+
+  @@id([apiKeyId, windowAt])
+  @@index([windowAt])
+  @@map("muse_media_rate_limits")
   @@schema("public")
 }
 

@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: HotNumber Muse API
   version: 1.0.0
-  description: API para assinaturas, destinatários consentidos, remetentes, mensagens e inbox.
+  description: API para assinaturas, destinatários consentidos, remetentes, mensagens, mídias privadas e inbox.
 servers:
   - url: https://www.hotnumbersms.shop/api/v1
 security:
@@ -95,27 +95,92 @@ paths:
                         sent_today: { type: integer }
                         typing_enabled: { type: boolean, description: Configuração de digitação do remetente }
                         typing_max_seconds: { type: integer, minimum: 2, maximum: 10, description: Teto usado para calcular o tempo proporcional }
+  /media:
+    post:
+      summary: Enviar mídia para a biblioteca privada
+      description: |-
+        Aceita JPG, PNG, WebP, MP4, OGG/Opus, MP3, M4A e WAV, até 16 MB. O limite de armazenamento é 100 MB por chave e o limite de upload é 10 por minuto. Em multipart, envie o arquivo no campo file; este modo direto é limitado a 4 MB pelo ingresso das funções Vercel Free. Para arquivos maiores, envie JSON com filename, mimetype e size, faça PUT binário para upload_url usando upload_headers e depois chame /media/{media_id}/complete. O bucket é privado e não há URL de leitura permanente.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+          application/json:
+            schema:
+              type: object
+              required: [filename, mimetype, size]
+              properties:
+                filename: { type: string, example: boas-vindas.ogg }
+                mimetype: { type: string, example: audio/ogg }
+                size: { type: integer, minimum: 1, maximum: 16777216 }
+      responses:
+        '201':
+          description: Arquivo recebido ou instruções de upload assinado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  media_id: { type: string, format: uuid }
+                  media_type: { type: string, enum: [image, video, audio] }
+                  mimetype: { type: string }
+                  size: { type: integer }
+                  original_name: { type: string }
+                  duration_seconds: { type: [number, 'null'] }
+                  status: { type: string, enum: [uploading, ready] }
+                  upload_url: { type: string, format: uri, description: URL assinada temporária válida por até duas horas; mantenha-a privada }
+                  upload_method: { type: string, enum: [PUT] }
+                  upload_headers: { type: object, additionalProperties: { type: string } }
+                  upload_expires_at: { type: string, format: date-time }
+        '401': { description: Chave Muse inválida }
+        '413': { description: Arquivo maior que 16 MB ou cota de armazenamento atingida }
+        '415': { description: Conteúdo real não é um formato aceito }
+        '429': { description: Limite de uploads por minuto atingido }
+  /media/{id}/complete:
+    post:
+      summary: Validar e concluir upload assinado
+      description: Confere o arquivo no armazenamento privado por conteúdo real, tamanho e formato antes de disponibilizar seu media_id para envio.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Mídia validada e pronta para mensagens }
+        '404': { description: Upload não encontrado para esta chave }
+        '410': { description: Upload temporário expirado }
+        '415': { description: Conteúdo real não é aceito }
   /messages:
     post:
-      summary: Enfileirar e tentar enviar mensagem autorizada
+      summary: Enfileirar e tentar enviar texto ou mídia autorizada
+      description: |-
+        Forneça text, media_id ou ambos quando a mídia for imagem/vídeo. caption substitui text como legenda; text também funciona como legenda quando caption não é enviado. Áudio não aceita texto/legenda na mesma chamada: envie áudio e texto como duas chamadas com chaves idempotentes distintas. Para áudio voice_note=true (padrão), o formato precisa ser OGG/Opus; voice_note=false envia áudio comum. A mesma idempotency_key nunca repete presença nem envio.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [recipient_id, sender_id, text, idempotency_key]
+              required: [recipient_id, sender_id, idempotency_key]
               properties:
                 recipient_id: { type: string, format: uuid }
                 sender_id: { type: string, format: uuid }
                 text: { type: string, maxLength: 4000 }
+                media_id: { type: string, format: uuid, description: media_id retornado pelo upload autenticado }
+                caption: { type: string, maxLength: 4000, description: Legenda para imagem ou vídeo }
+                voice_note: { type: boolean, default: true, description: Só para áudio. true envia como mensagem de voz OGG/Opus; false como arquivo de áudio comum }
                 idempotency_key: { type: string }
                 typing: { type: boolean, description: Sobrescreve a configuração do remetente para esta mensagem; se omitido, herda a configuração do remetente }
-                typing_seconds: { type: number, minimum: 0, maximum: 10, description: Duração explícita do indicador; se omitido, calcula um segundo a cada 40 caracteres, com mínimo de 2 segundos e teto do remetente. Zero desliga o indicador }
+                typing_seconds: { type: number, minimum: 0, maximum: 10, description: Duração explícita do indicador composing ou recording. Zero desliga o indicador }
       responses:
-        '202': { description: Estado queued ou sent }
+        '202': { description: Estado queued, sent ou failed, com tipo e media_id }
         '404': { description: Remetente ou destinatário não encontrado }
         '409': { description: Remetente desconectado/inativo ou limite diário atingido }
+        '415': { description: Formato incompatível com mensagem de voz }
   /messages/{id}:
     get:
       summary: Consultar estado da mensagem
