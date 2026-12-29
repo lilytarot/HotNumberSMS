@@ -223,6 +223,7 @@ model SenderInstance {
   dailyLimit      Int              @default(50) @map("daily_limit")
   sendsPaused     Boolean          @default(false) @map("sends_paused")
   lastActivityAt  DateTime?        @map("last_activity_at") @db.Timestamptz(6)
+  lastSyncedAt    DateTime?        @map("last_synced_at") @db.Timestamptz(6)
   lastError       String?          @map("last_error")
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)

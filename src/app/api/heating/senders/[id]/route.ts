@@ -17,11 +17,11 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ id: st
     const connected = state === 'open' || state === 'connected';
     const nextStatus = connected ? 'conectado' : state === 'connecting' ? 'conectando' : 'desconectado';
     const phone = String(status?.instance?.ownerJid || status?.instance?.number || '').split('@')[0].replace(/\D/g, '') || null;
-    const updated = await prisma.senderInstance.update({ where: { id }, data: { status: nextStatus, connectedPhone: phone || sender.connectedPhone, lastActivityAt: connected ? new Date() : sender.lastActivityAt, lastError: null } });
-    return NextResponse.json({ data: { id: updated.id, status: updated.status, number: updated.connectedPhone, last_activity_at: updated.lastActivityAt } });
+    const updated = await prisma.senderInstance.update({ where: { id }, data: { status: nextStatus, connectedPhone: phone || sender.connectedPhone, lastActivityAt: connected ? new Date() : sender.lastActivityAt, lastSyncedAt: new Date(), lastError: null } });
+    return NextResponse.json({ data: { id: updated.id, status: updated.status === 'conectado' ? 'connected' : updated.status === 'conectando' ? 'connecting' : 'disconnected', number: updated.connectedPhone, last_synced_at: updated.lastSyncedAt } });
   } catch (error) {
     const message = error instanceof EvolutionError ? error.message : 'A Evolution API está indisponível.';
-    return NextResponse.json({ error: message, data: { id, status: sender.status, number: sender.connectedPhone } }, { status: 503 });
+    return NextResponse.json({ error: message, stale: true, data: { id, status: sender.status, number: sender.connectedPhone, last_synced_at: sender.lastSyncedAt } }, { status: 503 });
   }
 }
 
@@ -89,9 +89,8 @@ export async function DELETE(_req: NextRequest, context: { params: Promise<{ id:
   const { id } = await context.params;
   const sender = await prisma.senderInstance.findUnique({ where: { id } });
   if (!sender) return NextResponse.json({ error: 'Remetente não encontrado.' }, { status: 404 });
-  try { await deleteEvolutionInstance(sender.providerName); } catch (error) {
-    if (!(error instanceof EvolutionError && error.status === 404)) return NextResponse.json({ error: error instanceof EvolutionError ? error.message : 'Evolution indisponível.' }, { status: 503 });
-  }
+  const removeEvolution = new URL(_req.url).searchParams.get('delete_evolution') === 'true';
+  if (removeEvolution) try { await deleteEvolutionInstance(sender.providerName); } catch (error) { return NextResponse.json({ error: error instanceof EvolutionError ? error.message : 'Evolution indisponível.' }, { status: 503 }); }
   await prisma.heatingAuditLog.create({ data: { actorUserId: user!.id, action: 'sender_deleted', entityType: 'sender', entityId: id, metadata: { label: sender.label } } });
   await prisma.senderInstance.delete({ where: { id } });
   return NextResponse.json({ ok: true });

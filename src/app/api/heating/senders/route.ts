@@ -1,8 +1,7 @@
-import { randomBytes } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { adminDenied } from '@/lib/heating-auth';
-import { createEvolutionInstance, EvolutionError } from '@/lib/evolution';
+import { configureEvolutionWebhook, createEvolutionInstance, evolutionConnectionState, EvolutionError, fetchEvolutionInstances } from '@/lib/evolution';
 
 export const runtime = 'nodejs';
 
@@ -14,9 +13,9 @@ export async function GET() {
   try {
     const senders = await prisma.senderInstance.findMany({ orderBy: { createdAt: 'desc' }, take: 100 });
     const data = await Promise.all(senders.map(async (sender) => ({
-      id: sender.id, label: sender.label, country_code: sender.countryCode, language: sender.language, brand: sender.brand,
-      number: sender.connectedPhone, status: sender.status, daily_limit: sender.dailyLimit, sends_paused: sender.sendsPaused,
-      last_activity_at: sender.lastActivityAt, last_error: sender.lastError,
+      id: sender.id, label: sender.label, provider_name: sender.providerName, country_code: sender.countryCode, language: sender.language, brand: sender.brand,
+      number: sender.connectedPhone, status: sender.status === 'conectado' ? 'connected' : sender.status === 'conectando' ? 'connecting' : 'disconnected', active: !sender.sendsPaused, daily_limit: sender.dailyLimit, sends_paused: sender.sendsPaused,
+      last_synced_at: sender.lastSyncedAt, last_error: sender.lastError,
       sent_today: await prisma.heatingMessage.count({ where: { senderId: sender.id, sentAt: { gte: utcDayStart() }, status: { in: ['sent', 'delivered', 'read'] } } }),
     })));
     return NextResponse.json({ data });
@@ -30,7 +29,9 @@ export async function POST(req: NextRequest) {
   if (!user) return response;
   try {
     const body = await req.json();
-    const label = String(body.label || '').trim();
+    const action = String(body.action || 'create');
+    const providerName = String(body.provider_name || '').trim();
+    const label = String(body.label || providerName).trim();
     const countryCode = String(body.country_code || '').toUpperCase();
     const language = String(body.language || '').trim();
     const brand = String(body.brand || '').trim();
@@ -38,7 +39,33 @@ export async function POST(req: NextRequest) {
     if (label.length < 2 || label.length > 60 || !/^[A-Z]{2}$/.test(countryCode) || language.length < 2 || language.length > 24 || brand.length < 2 || brand.length > 80 || !Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 10000) {
       return NextResponse.json({ error: 'Confira nome, país, idioma, marca e limite diário.' }, { status: 400 });
     }
-    const providerName = `hn-${randomBytes(12).toString('hex')}`;
+    if (!['create', 'import'].includes(action)) return NextResponse.json({ error: 'Ação inválida.' }, { status: 400 });
+    if (action === 'import') {
+      if ((!providerName || providerName.length > 80 || /[\u0000-\u001f]/u.test(providerName))) return NextResponse.json({ error: 'Informe o nome exato da instância Evolution.' }, { status: 400 });
+      const existing = await prisma.senderInstance.findUnique({ where: { providerName } });
+      if (existing) return NextResponse.json({ data: { id: existing.id, label: existing.label, provider_name: existing.providerName, status: existing.status, already_registered: true } }, { status: 200 });
+      try {
+        const instances = await fetchEvolutionInstances();
+        const found = (Array.isArray(instances) ? instances : []).find((item: any) => String(item?.name || item?.instanceName || item?.instance?.instanceName || '') === providerName);
+        if (!found) return NextResponse.json({ error: 'A instância não foi encontrada na Evolution. Confira o nome exato.' }, { status: 404 });
+        const stateInfo = await evolutionConnectionState(providerName);
+        const rawState = String(stateInfo?.instance?.state || stateInfo?.state || found?.connectionStatus || '').toLowerCase();
+        const status = ['open', 'connected'].includes(rawState) ? 'conectado' : rawState === 'connecting' ? 'conectando' : 'desconectado';
+        if (status !== 'conectado') return NextResponse.json({ error: `A instância existe, mas está ${status === 'conectando' ? 'conectando' : 'desconectada'}. Conecte-a na Evolution e tente importar novamente.` }, { status: 409 });
+        const owner = stateInfo?.instance?.ownerJid || stateInfo?.instance?.number || found?.ownerJid || found?.number || '';
+        const number = String(owner).split('@')[0].replace(/\D/g, '') || null;
+        await configureEvolutionWebhook(providerName);
+        const now = new Date();
+        const sender = await prisma.senderInstance.create({ data: { createdByUserId: user.id, providerName, label, countryCode, language, brand, dailyLimit, status, connectedPhone: number, lastActivityAt: now, lastSyncedAt: now } });
+        await prisma.heatingAuditLog.create({ data: { actorUserId: user.id, action: 'sender_instance_imported', entityType: 'sender', entityId: sender.id, metadata: { countryCode } } });
+        return NextResponse.json({ data: { id: sender.id, label, provider_name: providerName, status: 'connected', number, daily_limit: dailyLimit } }, { status: 201 });
+      } catch (error) {
+        return NextResponse.json({ error: error instanceof EvolutionError ? error.message : 'Não foi possível consultar ou importar a instância da Evolution.' }, { status: 503 });
+      }
+    }
+    if (!providerName || (!providerName || providerName.length > 80 || /[\u0000-\u001f]/u.test(providerName))) return NextResponse.json({ error: 'Informe o nome da nova instância.' }, { status: 400 });
+    const already = await prisma.senderInstance.findUnique({ where: { providerName } });
+    if (already) return NextResponse.json({ error: 'Esta instância já está cadastrada no painel.', data: { id: already.id } }, { status: 409 });
     const sender = await prisma.senderInstance.create({ data: { createdByUserId: user.id, providerName, label, countryCode, language, brand, dailyLimit, status: 'aguardando_qr' } });
     try {
       const created = await createEvolutionInstance(providerName);

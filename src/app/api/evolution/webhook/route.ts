@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
       const status = rawState === 'open' || rawState === 'connected' ? 'conectado' : rawState === 'connecting' ? 'conectando' : 'desconectado';
       const owner = payload?.data?.instance?.ownerJid || payload?.data?.owner || payload?.data?.wid?.user;
       const phone = digitsToE164(owner);
-      await prisma.senderInstance.update({ where: { id: sender.id }, data: { status, ...(phone ? { connectedPhone: phone } : {}), lastActivityAt: new Date(), lastError: null } });
+      await prisma.senderInstance.update({ where: { id: sender.id }, data: { status, ...(phone ? { connectedPhone: phone } : {}), lastActivityAt: new Date(), lastSyncedAt: new Date(), lastError: null } });
       await prisma.heatingAuditLog.create({ data: { action: 'sender_connection_status', entityType: 'sender', entityId: sender.id, metadata: { status } } });
       return NextResponse.json({ ok: true });
     }

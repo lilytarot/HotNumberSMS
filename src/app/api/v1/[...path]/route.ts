@@ -86,7 +86,7 @@ async function handle(req: NextRequest, ctx: Ctx) {
       const connected = new URL(req.url).searchParams.get('status') === 'connected';
       const rows = await prisma.senderInstance.findMany({ where: connected ? { status: 'conectado', sendsPaused: false } : undefined, orderBy: { createdAt: 'desc' }, take: 100 });
       const midnight = new Date(); midnight.setUTCHours(0, 0, 0, 0);
-      return NextResponse.json({ data: await Promise.all(rows.map(async s => ({ id: s.id, number: s.connectedPhone, label: s.label, country: s.countryCode, language: s.language, brand: s.brand, status: s.status, sent_today: await prisma.heatingMessage.count({ where: { senderId: s.id, sentAt: { gte: midnight }, status: { in: ['sent', 'delivered', 'read'] } } }), daily_limit: s.dailyLimit }))) });
+      return NextResponse.json({ data: await Promise.all(rows.map(async s => ({ id: s.id, name: s.label, instance: s.providerName, number: s.connectedPhone, label: s.label, country: s.countryCode, country_code: s.countryCode, language: s.language, brand: s.brand, status: s.status === 'conectado' ? 'connected' : s.status === 'conectando' ? 'connecting' : 'disconnected', active: !s.sendsPaused, sent_today: await prisma.heatingMessage.count({ where: { senderId: s.id, sentAt: { gte: midnight }, status: { in: ['sent', 'delivered', 'read'] } } }), daily_limit: s.dailyLimit }))) });
     }
     if (req.method === 'POST' && path === 'messages') {
       const b = await jsonBody(req); if (!b || typeof b !== 'object') return err('invalid_json', 'JSON inválido.');
@@ -96,7 +96,8 @@ async function handle(req: NextRequest, ctx: Ctx) {
       if (existing) return NextResponse.json({ message_id: existing.id, status: existing.status }, { status: 200 });
       const [recipient, sender] = await Promise.all([prisma.recipientNumber.findUnique({ where: { id: recipientId }, include: { subscription: true } }), prisma.senderInstance.findUnique({ where: { id: senderId } })]);
       if (!recipient || recipient.status !== 'active' || recipient.subscription.status !== 'active' || !recipient.subscription.expiresAt || recipient.subscription.expiresAt <= new Date() || !recipient.consentAcceptedAt) return err('recipient_inactive', 'Cadastro, consentimento ou plano inativo.', 403);
-      if (!sender || sender.status !== 'conectado' || sender.sendsPaused) return err('sender_unavailable', 'Remetente indisponível ou pausado.', 409);
+      if (!sender) return err('sender_not_found', 'Remetente não encontrado.', 404);
+      if (sender.status !== 'conectado' || sender.sendsPaused) return err('sender_disconnected', 'O remetente selecionado está desconectado ou inativo. Atualize o status no painel; nenhuma alternativa foi usada.', 409);
       const optedOut = await prisma.heatingOptOut.findUnique({ where: { senderId_phoneE164: { senderId, phoneE164: recipient.phoneE164 } } });
       if (optedOut) return err('opted_out', 'Este destinatário solicitou o cancelamento.', 403);
       const day = new Date(); day.setUTCHours(0, 0, 0, 0);

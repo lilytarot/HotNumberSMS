@@ -63,6 +63,15 @@ export async function createEvolutionInstance(providerName: string) {
   });
 }
 
+export async function fetchEvolutionInstances() {
+  return evolutionRequest<any[]>('/instance/fetchInstances');
+}
+
+export async function configureEvolutionWebhook(providerName: string) {
+  const webhook = evolutionWebhookConfig();
+  return evolutionRequest(`/webhook/set/${encodeURIComponent(providerName)}`, { method: 'POST', body: JSON.stringify({ webhook }) });
+}
+
 export async function connectEvolutionInstance(providerName: string) {
   return evolutionRequest<any>(`/instance/connect/${encodeURIComponent(providerName)}`);
 }

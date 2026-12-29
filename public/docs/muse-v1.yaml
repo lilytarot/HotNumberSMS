@@ -62,13 +62,37 @@ paths:
         '200': { description: Opt-out registrado }
   /senders:
     get:
-      summary: Remetentes
+      summary: Listar remetentes cadastrados
+      description: Sem filtro, retorna os remetentes cadastrados. Com status=connected, retorna somente remetentes conectados e ativos.
       parameters:
         - in: query
           name: status
           schema: { type: string, enum: [connected] }
       responses:
-        '200': { description: Remetentes conectados }
+        '200':
+          description: Remetentes e estado de conexão
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, instance, number, country, language, status, active, daily_limit]
+                      properties:
+                        id: { type: string, format: uuid }
+                        name: { type: string, description: Rótulo interno }
+                        instance: { type: string, description: Nome exato da instância Evolution }
+                        number: { type: [string, 'null'] }
+                        country: { type: string, example: BR }
+                        language: { type: string, example: pt-BR }
+                        brand: { type: string }
+                        status: { type: string, enum: [connected, disconnected, connecting] }
+                        active: { type: boolean }
+                        daily_limit: { type: integer }
+                        sent_today: { type: integer }
   /messages:
     post:
       summary: Enfileirar e tentar enviar mensagem autorizada
@@ -86,6 +110,8 @@ paths:
                 idempotency_key: { type: string }
       responses:
         '202': { description: Estado queued ou sent }
+        '404': { description: Remetente ou destinatário não encontrado }
+        '409': { description: Remetente desconectado/inativo ou limite diário atingido }
   /messages/{id}:
     get:
       summary: Consultar estado da mensagem
