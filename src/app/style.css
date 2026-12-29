@@ -95,6 +95,20 @@ footer{color:#8b847d}
 .activation-cancel{border-color:#f0c8bd;color:#b83c25}.activation-cancel:hover:not(:disabled){background:#fff3ef;border-color:#df8a76}
 .activation-finish{border-color:#f2d3b3;color:#bd4c0b}.activation-finish:hover:not(:disabled){background:#fff6ed;border-color:#e9a46d}
 .activation-action:disabled{cursor:wait;opacity:.55}
+.activation-phone{display:flex;align-items:center;gap:6px;min-width:0}
+.activation-phone>b{color:#171717;font-size:13px;letter-spacing:.1px;white-space:nowrap}
+.activation-phone>button{width:27px;height:27px;display:grid;place-items:center;flex:none;border:1px solid #eee2d7;border-radius:7px;background:#fff;color:#d6530b}
+.activation-phone>button:hover{background:#fff3e8;border-color:#ffb273}
+.activation-expiry{color:#aa5d08;font-size:10px;font-weight:700}
+.otp{min-width:170px;display:flex;align-items:center;gap:9px;padding:7px 9px;border:1px solid #f0dfc8;border-radius:9px;background:#fff7eb}
+.otp>small{font-size:8px;font-weight:800;letter-spacing:.5px;white-space:nowrap}
+.otp>strong{font-size:15px;letter-spacing:1.5px;white-space:nowrap}
+.otp>span{color:#94877a;font-size:9px;white-space:nowrap}
+.otp-waiting{color:#936b3f;background:#fffaf3}
+.otp-waiting>strong{color:#b9a995}
+.otp-received{border-color:#cce7d7;background:#f0faf4;color:#168554}
+.otp-received>strong{color:#11824f}
+.otp-received>button{margin-left:auto;color:#168554}
 @media(max-width:600px){.country-flag{width:59px;height:44px;font-size:37px}.country-card{min-height:151px}.selected-country .country-flag{width:56px;height:44px;font-size:37px}.country-search{max-width:none;height:46px;margin-bottom:11px}.country-pagination{align-items:stretch;flex-direction:column}.country-pagination>span{text-align:center}.country-pagination>div{justify-content:space-between}.country-pagination strong{flex:1}.country-pagination button{min-height:40px;padding:0 8px}}
 .mobile-nav{display:none}
 .country-flag{display:block;width:102px;height:76px;object-fit:cover;border:1px solid #e7e2dc;border-radius:10px;background:#f4f1ed;box-shadow:0 5px 13px #17171712}

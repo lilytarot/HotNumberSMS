@@ -58,9 +58,8 @@ export async function GET(req: NextRequest) {
         await prisma.activation.update({ where: { id: owned.id }, data: { status: 'received' } });
         activationStatus = 'received';
       } else if (['cancelled', 'expired'].includes(activation.status) && owned.status !== 'cancelled') {
-        await refundActivation(owned.id, user.id);
+        refunded = await refundActivation(owned.id, user.id);
         activationStatus = 'cancelled';
-        refunded = true;
       } else if (activation.status === 'finished') {
         await prisma.activation.update({ where: { id: owned.id }, data: { status: 'finished' } });
         activationStatus = 'finished';
@@ -72,13 +71,13 @@ export async function GET(req: NextRequest) {
 }
 
 async function refundActivation(id: string, userId: string) {
-  await prisma.$transaction(async tx => {
-    const activation = await tx.activation.findFirst({ where: { id, userId } });
-    if (!activation) throw new Error('Activation not found');
-    if (activation.status === 'cancelled') return;
-    await tx.activation.update({ where: { id }, data: { status: 'cancelled' } });
+  return prisma.$transaction(async tx => {
+    const updated = await tx.activation.updateMany({ where: { id, userId, status: { in: ['active', 'received'] } }, data: { status: 'cancelled' } });
+    if (updated.count !== 1) return false;
+    const activation = await tx.activation.findFirstOrThrow({ where: { id, userId } });
     await tx.profile.update({ where: { id: userId }, data: { balanceCents: { increment: activation.chargeCents } } });
     await tx.walletTransaction.create({ data: { userId, amountCents: activation.chargeCents, kind: 'refund', description: 'Reembolso de ativação cancelada', activationId: id } });
+    return true;
   });
 }
 
