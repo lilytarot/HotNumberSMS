@@ -17,14 +17,14 @@ function validCpf(value: string) {
   return true;
 }
 
-function publicPixPayment(payment: { id: string; amountCents: bigint; pixCode: string | null; status: string; statusCheckCount: number; createdAt: Date }) {
-  return { id: payment.id, amount_cents: Number(payment.amountCents), pix_code: payment.pixCode, status: payment.status, status_checks: payment.statusCheckCount, created_at: payment.createdAt };
+function publicPixPayment(payment: { id: string; amountCents: bigint; pixCode: string | null; status: string; statusCheckCount: number; createdAt: Date; purpose: string }) {
+  return { id: payment.id, amount_cents: Number(payment.amountCents), pix_code: payment.pixCode, status: payment.status, status_checks: payment.statusCheckCount, purpose: payment.purpose, created_at: payment.createdAt };
 }
 
 export async function GET() {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: 'Faça login para continuar.' }, { status: 401 });
-  const payments = await prisma.pixPayment.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, take: 10, select: { id: true, amountCents: true, pixCode: true, status: true, statusCheckCount: true, createdAt: true } });
+  const payments = await prisma.pixPayment.findMany({ where: { userId: user.id, purpose: 'topup' }, orderBy: { createdAt: 'desc' }, take: 10, select: { id: true, amountCents: true, pixCode: true, status: true, statusCheckCount: true, purpose: true, createdAt: true } });
   return NextResponse.json({ data: payments.map(publicPixPayment) });
 }
 
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
     const payment = await prisma.pixPayment.create({ data: { userId: user.id, amountCents: BigInt(amountCents), status: 'creating' }, select: { id: true } });
     try {
       const created = await createSyncPayPix({ amountCents, name, cpf, email: profile.email, phone, description: `HotNumber carteira ${payment.id}` });
-      const saved = await prisma.pixPayment.update({ where: { id: payment.id }, data: { syncpayIdentifier: created.identifier, pixCode: created.pixCode, status: 'pending' }, select: { id: true, amountCents: true, pixCode: true, status: true, statusCheckCount: true, createdAt: true } });
+      const saved = await prisma.pixPayment.update({ where: { id: payment.id }, data: { syncpayIdentifier: created.identifier, pixCode: created.pixCode, status: 'pending' }, select: { id: true, amountCents: true, pixCode: true, status: true, statusCheckCount: true, purpose: true, createdAt: true } });
       return NextResponse.json({ data: publicPixPayment(saved) }, { status: 201 });
     } catch (error) {
       const uncertain = error instanceof SyncPayError && error.code === 'connection';

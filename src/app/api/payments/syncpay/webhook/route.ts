@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { applyPixPaymentStatusInTransaction } from '@/lib/pix-payments';
 
 export const runtime = 'nodejs';
 
@@ -42,18 +43,10 @@ export async function POST(req: NextRequest) {
       await tx.syncPayWebhookEvent.create({ data: { eventId, eventName, paymentReferenceId: referenceId } });
       if (eventName !== 'transaction.updated' || !referenceId || transaction.payment_method !== 'pix' || transaction.currency !== 'BRL') return;
       const payment = await tx.pixPayment.findUnique({ where: { syncpayIdentifier: referenceId }, select: { id: true, userId: true, amountCents: true, status: true } });
-      if (!payment || payment.status !== 'pending') return;
-      const status = transaction.status.toLowerCase();
-      if (status === 'completed') {
-        const paidCents = Math.round(Number(transaction.amount) * 100);
-        if (!Number.isSafeInteger(paidCents) || BigInt(paidCents) !== payment.amountCents) return;
-        const updated = await tx.pixPayment.updateMany({ where: { id: payment.id, status: 'pending', amountCents: BigInt(paidCents) }, data: { status: 'completed', paidAt: new Date() } });
-        if (updated.count !== 1) return;
-        await tx.profile.update({ where: { id: payment.userId }, data: { balanceCents: { increment: payment.amountCents } } });
-        await tx.walletTransaction.create({ data: { userId: payment.userId, amountCents: payment.amountCents, kind: 'topup', description: 'Saldo adicionado via Pix SyncPay', pixPaymentId: payment.id } });
-      } else if (['failed', 'refused', 'med', 'refunded'].includes(status)) {
-        await tx.pixPayment.updateMany({ where: { id: payment.id, status: 'pending' }, data: { status } });
-      }
+      if (!payment || ['completed', 'refunded', 'cancelled', 'chargeback'].includes(payment.status)) return;
+      const amount = Number(transaction.amount);
+      const paidCents = Number.isFinite(amount) ? Math.round(amount * 100) : undefined;
+      await applyPixPaymentStatusInTransaction(tx, payment.id, transaction.status, paidCents);
     });
   } catch (error) {
     if (isDuplicate(error)) return NextResponse.json({ ok: true, duplicate: true });

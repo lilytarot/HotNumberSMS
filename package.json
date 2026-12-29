@@ -10,7 +10,10 @@
     "db:generate": "prisma generate",
     "check:email-architecture": "node scripts/check-email-architecture.mjs",
     "db:push": "prisma db push",
-    "syncpay:webhook": "node --env-file=.env.local scripts/create-syncpay-webhook.mjs"
+    "syncpay:webhook": "node --env-file=.env.local scripts/create-syncpay-webhook.mjs",
+    "test": "vitest run",
+    "db:seed": "node prisma/seed.mjs",
+    "db:migrate": "prisma migrate deploy"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",
@@ -33,6 +36,7 @@
     "@types/react": "^19.0.8",
     "@types/react-dom": "^19.0.3",
     "prisma": "^6.19.0",
-    "typescript": "^5.7.3"
+    "typescript": "^5.7.3",
+    "vitest": "^5.1.2"
   }
 }

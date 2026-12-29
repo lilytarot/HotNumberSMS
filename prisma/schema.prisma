@@ -10,14 +10,18 @@ datasource db {
 }
 
 model AppUser {
-  id                 String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email              String                   @unique
-  passwordHash       String                   @map("password_hash")
-  emailVerifiedAt    DateTime?                @map("email_verified_at") @db.Timestamptz(6)
-  createdAt          DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
-  profile            Profile?
-  resetTokens        PasswordResetToken[]
-  verificationTokens EmailVerificationToken[]
+  id                   String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                String                   @unique
+  passwordHash         String                   @map("password_hash")
+  emailVerifiedAt      DateTime?                @map("email_verified_at") @db.Timestamptz(6)
+  createdAt            DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  profile              Profile?
+  resetTokens          PasswordResetToken[]
+  verificationTokens   EmailVerificationToken[]
+  heatingSubscriptions HeatingSubscription[]
+  recipientNumbers     RecipientNumber[]
+  senderInstances      SenderInstance[]
+  heatingAuditLogs     HeatingAuditLog[]
 
   @@map("app_users")
   @@schema("public")
@@ -107,21 +111,225 @@ model WalletTransaction {
 }
 
 model PixPayment {
-  id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId            String             @map("user_id") @db.Uuid
-  syncpayIdentifier String?            @unique @map("syncpay_identifier")
-  amountCents       BigInt             @map("amount_cents")
-  pixCode           String?            @map("pix_code")
-  status            String             @default("creating")
-  statusCheckCount  Int                @default(0) @map("status_check_count")
-  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  paidAt            DateTime?          @map("paid_at") @db.Timestamptz(6)
-  user              Profile            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String               @map("user_id") @db.Uuid
+  syncpayIdentifier String?              @unique @map("syncpay_identifier")
+  amountCents       BigInt               @map("amount_cents")
+  pixCode           String?              @map("pix_code")
+  status            String               @default("creating")
+  statusCheckCount  Int                  @default(0) @map("status_check_count")
+  purpose           String               @default("topup")
+  subscriptionId    String?              @map("subscription_id") @db.Uuid
+  heatingPlanId     String?              @map("heating_plan_id")
+  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  paidAt            DateTime?            @map("paid_at") @db.Timestamptz(6)
+  user              Profile              @relation(fields: [userId], references: [id], onDelete: Cascade)
   walletTransaction WalletTransaction?
+  subscription      HeatingSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  heatingPlan       HeatingPlan?         @relation(fields: [heatingPlanId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([status, createdAt])
+  @@index([subscriptionId, purpose])
+  @@index([heatingPlanId, purpose])
   @@map("pix_payments")
+  @@schema("public")
+}
+
+model HeatingPlan {
+  id            String                @id
+  name          String
+  days          Int
+  priceCents    BigInt                @map("price_cents")
+  active        Boolean               @default(true)
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  subscriptions HeatingSubscription[]
+  payments      PixPayment[]
+
+  @@map("heating_plans")
+  @@schema("public")
+}
+
+model HeatingSubscription {
+  id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String           @map("user_id") @db.Uuid
+  planId       String           @map("plan_id")
+  status       String           @default("awaiting_payment")
+  durationDays Int              @default(0) @map("duration_days")
+  startedAt    DateTime?        @map("started_at") @db.Timestamptz(6)
+  expiresAt    DateTime?        @map("expires_at") @db.Timestamptz(6)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user         AppUser          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan         HeatingPlan      @relation(fields: [planId], references: [id], onDelete: Restrict)
+  recipient    RecipientNumber?
+  payments     PixPayment[]
+
+  @@index([userId, status, expiresAt])
+  @@index([status, expiresAt])
+  @@map("heating_subscriptions")
+  @@schema("public")
+}
+
+model RecipientNumber {
+  id                String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String                  @map("user_id") @db.Uuid
+  subscriptionId    String                  @unique @map("subscription_id") @db.Uuid
+  countryCode       String                  @map("country_code") @db.VarChar(2)
+  countryName       String                  @map("country_name")
+  phoneE164         String                  @map("phone_e164")
+  consentAcceptedAt DateTime                @map("consent_accepted_at") @db.Timestamptz(6)
+  consentText       String                  @map("consent_text")
+  status            String                  @default("active")
+  lastMessageAt     DateTime?               @map("last_message_at") @db.Timestamptz(6)
+  totalMessagesSent Int                     @default(0) @map("total_messages_sent")
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user              AppUser                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscription      HeatingSubscription     @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  changes           RecipientNumberChange[]
+  messages          HeatingMessage[]
+
+  @@unique([userId, phoneE164])
+  @@index([status, phoneE164])
+  @@map("recipient_numbers")
+  @@schema("public")
+}
+
+model RecipientNumberChange {
+  id          String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recipientId String          @map("recipient_id") @db.Uuid
+  actorUserId String          @map("actor_user_id") @db.Uuid
+  oldPhone    String          @map("old_phone")
+  newPhone    String          @map("new_phone")
+  changedAt   DateTime        @default(now()) @map("changed_at") @db.Timestamptz(6)
+  recipient   RecipientNumber @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, changedAt])
+  @@map("recipient_number_changes")
+  @@schema("public")
+}
+
+model SenderInstance {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdByUserId String           @map("created_by_user_id") @db.Uuid
+  providerName    String           @unique @map("provider_name")
+  label           String
+  countryCode     String           @map("country_code") @db.VarChar(2)
+  language        String
+  brand           String
+  connectedPhone  String?          @map("connected_phone")
+  status          String           @default("aguardando_qr")
+  dailyLimit      Int              @default(50) @map("daily_limit")
+  sendsPaused     Boolean          @default(false) @map("sends_paused")
+  lastActivityAt  DateTime?        @map("last_activity_at") @db.Timestamptz(6)
+  lastError       String?          @map("last_error")
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy       AppUser          @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
+  messages        HeatingMessage[]
+  inboxEvents     InboxEvent[]
+  optOuts         HeatingOptOut[]
+
+  @@index([status, sendsPaused])
+  @@map("sender_instances")
+  @@schema("public")
+}
+
+model HeatingMessage {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  senderId          String          @map("sender_id") @db.Uuid
+  recipientId       String          @map("recipient_id") @db.Uuid
+  text              String
+  status            String          @default("queued")
+  idempotencyKey    String          @unique @map("idempotency_key")
+  providerMessageId String?         @map("provider_message_id")
+  attemptCount      Int             @default(0) @map("attempt_count")
+  nextAttemptAt     DateTime?       @map("next_attempt_at") @db.Timestamptz(6)
+  lastError         String?         @map("last_error")
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  sentAt            DateTime?       @map("sent_at") @db.Timestamptz(6)
+  sender            SenderInstance  @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  recipient         RecipientNumber @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt, createdAt])
+  @@index([senderId, sentAt])
+  @@map("heating_messages")
+  @@schema("public")
+}
+
+model InboxEvent {
+  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  senderId          String         @map("sender_id") @db.Uuid
+  recipientId       String?        @map("recipient_id") @db.Uuid
+  externalMessageId String?        @map("external_message_id")
+  fromE164          String         @map("from_e164")
+  text              String
+  receivedAt        DateTime       @default(now()) @map("received_at") @db.Timestamptz(6)
+  ackedAt           DateTime?      @map("acked_at") @db.Timestamptz(6)
+  sender            SenderInstance @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, externalMessageId])
+  @@index([ackedAt, receivedAt])
+  @@map("heating_inbox_events")
+  @@schema("public")
+}
+
+model HeatingOptOut {
+  id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  senderId  String         @map("sender_id") @db.Uuid
+  phoneE164 String         @map("phone_e164")
+  reason    String         @default("user_request")
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  sender    SenderInstance @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, phoneE164])
+  @@map("heating_opt_outs")
+  @@schema("public")
+}
+
+model MuseApiKey {
+  id          String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  label       String
+  keyPrefix   String             @map("key_prefix")
+  keyHash     String             @unique @map("key_hash")
+  revokedAt   DateTime?          @map("revoked_at") @db.Timestamptz(6)
+  createdById String             @map("created_by_id") @db.Uuid
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastUsedAt  DateTime?          @map("last_used_at") @db.Timestamptz(6)
+  rateLimits  MuseApiRateLimit[]
+
+  @@index([revokedAt, createdAt])
+  @@map("muse_api_keys")
+  @@schema("public")
+}
+
+model MuseApiRateLimit {
+  apiKeyId String     @map("api_key_id") @db.Uuid
+  windowAt DateTime   @map("window_at") @db.Timestamptz(6)
+  count    Int        @default(0)
+  apiKey   MuseApiKey @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+
+  @@id([apiKeyId, windowAt])
+  @@index([windowAt])
+  @@map("muse_api_rate_limits")
+  @@schema("public")
+}
+
+model HeatingAuditLog {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String?  @map("entity_id")
+  metadata    Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  actor       AppUser? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@map("heating_audit_logs")
   @@schema("public")
 }
 

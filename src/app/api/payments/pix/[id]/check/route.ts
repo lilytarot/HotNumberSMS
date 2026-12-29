@@ -10,9 +10,9 @@ export async function POST(_req: NextRequest, context: { params: Promise<{ id: s
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: 'Faça login para continuar.' }, { status: 401 });
   const { id } = await context.params;
-  const payment = await prisma.pixPayment.findFirst({ where: { id, userId: user.id }, select: { id: true, amountCents: true, syncpayIdentifier: true, status: true, statusCheckCount: true } });
+  const payment = await prisma.pixPayment.findFirst({ where: { id, userId: user.id }, select: { id: true, amountCents: true, syncpayIdentifier: true, status: true, statusCheckCount: true, purpose: true } });
   if (!payment) return NextResponse.json({ error: 'Cobrança Pix não encontrada.' }, { status: 404 });
-  if (payment.status === 'completed') return NextResponse.json({ status: 'completed', credited: true });
+  if (payment.status === 'completed') return NextResponse.json({ status: 'completed', credited: payment.purpose === 'topup', purpose: payment.purpose });
   if (payment.status !== 'pending' || !payment.syncpayIdentifier) return NextResponse.json({ error: 'Esta cobrança não pode ser consultada. Gere um novo Pix se necessário.', status: payment.status }, { status: 409 });
   if (payment.statusCheckCount >= 5) return NextResponse.json({ error: 'Limite de consultas atingido. Aguarde a confirmação automática pelo webhook.', status: payment.status, status_checks: payment.statusCheckCount }, { status: 429 });
 
@@ -29,10 +29,10 @@ export async function POST(_req: NextRequest, context: { params: Promise<{ id: s
     if (transaction.status === 'completed') {
       const result = await applyPixPaymentStatus(payment.id, transaction.status, amountCents);
       if (result.status === 'amount_mismatch') return NextResponse.json({ error: 'O valor confirmado não corresponde ao valor da cobrança. Fale com o suporte.' }, { status: 409 });
-      return NextResponse.json({ status: result.status, credited: result.applied });
+      return NextResponse.json({ status: result.status, credited: result.applied && payment.purpose === 'topup', purpose: payment.purpose });
     }
     const result = await applyPixPaymentStatus(payment.id, transaction.status || 'pending');
-    return NextResponse.json({ status: result.status, credited: false, status_checks: payment.statusCheckCount + 1 });
+    return NextResponse.json({ status: result.status, credited: false, purpose: payment.purpose, status_checks: payment.statusCheckCount + 1 });
   } catch (error) {
     const message = error instanceof SyncPayError ? error.message : 'Não foi possível consultar a cobrança agora.';
     return NextResponse.json({ error: message, status_checks: payment.statusCheckCount + 1 }, { status: 502 });

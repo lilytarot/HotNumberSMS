@@ -71,3 +71,84 @@ Para cadastrar o webhook automaticamente:
 5. Na SyncPay, confira em **Webhooks** o evento `transaction`, a URL `https://www.hotnumbersms.shop/api/payments/syncpay/webhook` e o teste de entrega. A resposta esperada é HTTP 200. Se o teste ocorreu antes do segredo estar configurado na Vercel, use **Enviar teste** depois do deploy.
 
 O webhook oficial pode enviar eventos de Pix ou cartão; a loja só processa eventos `pix`. O campo `SYNCPAY_WEBHOOK_SECRET` é diferente do `SYNCPAY_CLIENT_SECRET`. Se o segredo do webhook for perdido, crie outro ou rotacione o segredo no painel da SyncPay e atualize a variável na Vercel.
+
+## Aquecimento, Evolution API e Muse
+
+O módulo Aquecimento tem planos de **3 dias por R$ 15**, **7 dias por R$ 25** e **30 dias por R$ 40**, cobrados pela SyncPay Pix já configurada. O período só começa quando o cliente cadastrar o número e confirmar o consentimento. A conta do cliente não se conecta por QR: QR é exclusivo para números remetentes controlados pelo administrador. Mensagens só podem ser encaminhadas para o número consentido e enquanto o plano estiver ativo. `SAIR`/`STOP` bloqueia o cadastro e grava opt-out.
+
+### Preparar banco e projeto
+
+1. Confirme `DATABASE_URL` (pooler) e `DIRECT_URL` (conexão direta) nas variáveis de ambiente do deploy.
+2. Aplique a migration aditiva e cadastre os planos: `npm run db:migrate` e `npm run db:seed` (seed idempotente).
+3. No Vercel, configure as variáveis abaixo como segredos server-side. Não use prefixo `NEXT_PUBLIC_` para chaves privadas.
+
+```dotenv
+EVOLUTION_API_URL=https://evolution.hotnumbersms.shop
+EVOLUTION_API_KEY=CHAVE_COMPARTILHADA_FORTE
+EVOLUTION_WEBHOOK_SECRET=SEGREDO_WEBHOOK_DIFERENTE
+CRON_SECRET=OUTRO_SEGREDO_FORTE
+NEXT_PUBLIC_SITE_URL=https://www.hotnumbersms.shop
+```
+
+No Vercel, faça deploy depois de cadastrar essas variáveis. Gere segredos com `openssl rand -hex 32` (um valor novo para cada segredo). A API SyncPay continua usando `SYNCPAY_CLIENT_ID`, `SYNCPAY_CLIENT_SECRET` e `SYNCPAY_WEBHOOK_SECRET` que já existiam.
+
+### Notebook Ubuntu + Cloudflare Tunnel
+
+A pasta `deploy/evolution` contém o Compose com Evolution API **v2.4.0**, PostgreSQL, Redis, armazenamento persistente e cloudflared. A versão 2.4 exige ativação de licença; antes de criar remetentes, abra o Manager da Evolution e conclua a ativação conforme a [publicação oficial da versão 2.4.0](https://github.com/evolution-foundation/evolution-api/releases/tag/2.4.0). Acompanhe a política de licença e atualizações antes de atualizar a imagem.
+
+1. Instale Docker Engine e o plugin Compose no Ubuntu. Crie uma pasta de implantação e copie `deploy/evolution/docker-compose.yml` e `.env.example` para ela como `.env`.
+2. Gere `EVOLUTION_API_KEY`, `EVOLUTION_WEBHOOK_SECRET`, `EVOLUTION_DB_PASSWORD` e `EVOLUTION_REDIS_PASSWORD` fortes e únicos. A chave e o segredo de webhook devem ser iguais aos valores correspondentes cadastrados no Vercel.
+3. No painel Cloudflare, adicione `hotnumbersms.shop` ao plano gratuito. Antes de trocar nameservers, exporte e salve todos os DNS existentes. Recrie os apontamentos do domínio raiz e `www` para o Vercel e todos os MX, SPF, DKIM e DMARC de e-mail, mantendo os valores atuais. Não remova os registros do site nem de e-mail.
+4. Na HostGator, substitua os nameservers pelos dois informados pela Cloudflare. Aguarde a propagação e valide `https://hotnumbersms.shop` e `https://www.hotnumbersms.shop` antes de criar o túnel. Se algo falhar, restaure na HostGator os nameservers anteriores que você salvou.
+5. Cloudflare Zero Trust → Networks → Tunnels: crie um túnel, selecione Docker e copie o token para `CLOUDFLARE_TUNNEL_TOKEN` no `.env` do notebook. Adicione uma rota pública `evolution.hotnumbersms.shop` para o serviço `http://evolution-api:8080`. Não abra porta do roteador e não crie rota para o banco/Redis. O compose não publica a porta 8080 na rede externa.
+6. Suba com `docker compose up -d`; acompanhe `docker compose ps` e `docker compose logs -f evolution-api cloudflared`. O token do túnel fica somente no notebook.
+7. No Manager da Evolution, faça a ativação exigida pela versão e confirme que o endpoint responde pelo hostname. Cadastre os valores da URL e credenciais no Vercel; depois conecte remetentes em **Aquecimento** no painel de uma conta administradora.
+8. No Ubuntu, desative suspensão e hibernação e configure a ação ao fechar a tampa como “não fazer nada” em `/etc/systemd/logind.conf` (`HandleLidSwitch=ignore`, `HandleLidSwitchExternalPower=ignore`, `LidSwitchIgnoreInhibited=yes`); então reinicie `systemd-logind`. Mantenha energia e internet estáveis. Docker e o serviço cloudflared são reiniciados pelo Compose após boot; habilite Docker no boot com `sudo systemctl enable --now docker` e adicione `cd /caminho/deploy && docker compose up -d` a uma unidade systemd própria.
+9. Faça backup regular dos volumes `evolution_instances`, `evolution_postgres` e `evolution_redis` antes de atualizar. Para atualizar: backup, altere a tag após ler as notas da versão, `docker compose pull && docker compose up -d`, confira logs e teste conexão. Não remova volumes.
+
+**Importante:** a Evolution e os remetentes ficam indisponíveis quando notebook, energia ou conexão caem. Mensagens confirmadas como fila ficam em estado `queued`, usam retry com backoff e só viram `sent` após a Evolution responder com sucesso. Configure um cron externo para chamar os endpoints descritos abaixo a cada minuto; o plano Hobby não deve ser tratado como um worker permanente.
+
+### Fluxo operacional
+
+1. Cliente abre `Aquecimento`, seleciona plano e paga o QR Pix. O webhook SyncPay ativa o plano de forma idempotente.
+2. Cliente escolhe país/DDI, informa seu próprio número e marca a autorização. O período começa nesse cadastro.
+3. Administrador cria um remetente, lê o QR no WhatsApp → **Aparelhos conectados** → **Conectar aparelho**, e confere status conectado.
+4. Gere uma chave em **Aquecimento → Integração Muse → Gerar chave**. Copie uma única vez; o banco guarda somente SHA-256.
+5. Muse consulta destinatários/planos/remetentes, envia com `idempotency_key`, verifica o estado da mensagem e busca respostas na inbox. Respostas e pedidos `SAIR` chegam via webhook.
+
+### API Muse
+
+Base URL `https://www.hotnumbersms.shop/api/v1`; enviar `Authorization: Bearer <chave>`. O limite atual é 120 chamadas/minuto por chave. Especificação em [`openapi/muse-v1.yaml`](openapi/muse-v1.yaml).
+
+```bash
+export MUSE_KEY='COLE_A_CHAVE_MOSTRADA_UMA_VEZ'
+export BASE='https://www.hotnumbersms.shop/api/v1'
+curl -H "Authorization: Bearer $MUSE_KEY" "$BASE/plans"
+curl -H "Authorization: Bearer $MUSE_KEY" "$BASE/recipients?status=active"
+curl -H "Authorization: Bearer $MUSE_KEY" "$BASE/senders?status=connected"
+curl -X POST "$BASE/messages" -H "Authorization: Bearer $MUSE_KEY" -H 'Content-Type: application/json' \
+  -d '{"recipient_id":"UUID","sender_id":"UUID","text":"Mensagem autorizada do serviço contratado","idempotency_key":"pedido-123-msg-1"}'
+curl -H "Authorization: Bearer $MUSE_KEY" "$BASE/inbox?limit=50"
+curl -X POST -H "Authorization: Bearer $MUSE_KEY" "$BASE/inbox/UUID/ack"
+curl -X POST -H "Authorization: Bearer $MUSE_KEY" "$BASE/recipients/UUID/opt-out"
+```
+
+Configure um cron externo a cada minuto:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" https://www.hotnumbersms.shop/api/cron/expire-subscriptions
+curl -H "Authorization: Bearer $CRON_SECRET" https://www.hotnumbersms.shop/api/cron/process-messages
+```
+
+Não imprima `$CRON_SECRET` em logs do cron; defina-o como segredo no serviço de agendamento.
+
+### Testes
+
+```bash
+npm run db:generate
+npm test
+npx tsc --noEmit
+npm run build
+```
+
+Os testes automatizados cobrem normalização/validação de telefone, regras de plano e datas, idempotência da confirmação Pix e autenticação básica da API Muse.
