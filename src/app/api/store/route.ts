@@ -6,10 +6,13 @@ import { prisma } from '@/lib/prisma';
 
 function publicError(error: unknown, offer?: StoreOffer | null) {
   if (error instanceof SmsFullError) {
+    if (error.code === 'insufficientBalance') {
+      console.error('[store] Provider balance is insufficient to reserve an activation.');
+    }
     const messages: Record<string, string> = {
       notConfigured: 'A loja ainda não está configurada para vender números.',
       noNumbersAvailable: 'Esta opção acabou de ficar sem números. Atualize o catálogo.',
-      insufficientBalance: 'Esta opção está temporariamente indisponível. Tente novamente mais tarde.',
+      insufficientBalance: 'Não foi possível reservar este número agora. Seu saldo não foi debitado. Tente outro país ou fale com o suporte.',
       priceChanged: 'O fornecedor atualizou a oferta, mas não retornou os dados necessários para confirmar o novo preço. Tente novamente em instantes ou escolha outro país.',
       cancelTooEarly: 'O cancelamento ficará disponível 2 minutos após a compra.',
       activationNotCancelable: 'Esta ativação não pode mais ser cancelada.',
