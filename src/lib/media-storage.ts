@@ -28,7 +28,7 @@ async function storageRequest(path: string, init: RequestInit = {}) {
   try {
     const response = await fetch(`${origin}/storage/v1${path}`, {
       ...init,
-      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Accept: 'application/json', ...(init.body && !(init.body instanceof Uint8Array) ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
+      headers: { apikey: serviceKey, ...(serviceKey.startsWith('sb_secret_') ? {} : { Authorization: `Bearer ${serviceKey}` }), Accept: 'application/json', ...(init.body && !(init.body instanceof Uint8Array) ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
       cache: 'no-store',
       signal: AbortSignal.timeout(20_000),
     });
