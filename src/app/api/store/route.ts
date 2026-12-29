@@ -1,0 +1,117 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getStoreOffers } from '@/lib/catalog';
+import { getSessionUser } from '@/lib/auth';
+import { SmsFullError, smsfull } from '@/lib/smsfull';
+import { prisma } from '@/lib/prisma';
+
+function publicError(error: unknown) {
+  if (error instanceof SmsFullError) {
+    const messages: Record<string, string> = {
+      notConfigured: 'A loja ainda não está configurada para vender números.',
+      noNumbersAvailable: 'Esta opção acabou de ficar sem números. Atualize o catálogo.',
+      insufficientBalance: 'Esta opção está temporariamente indisponível. Tente novamente mais tarde.',
+      priceChanged: 'O preço mudou. Atualize o catálogo e tente novamente.',
+      cancelTooEarly: 'O cancelamento ficará disponível 2 minutos após a compra.',
+      activationNotCancelable: 'Esta ativação não pode mais ser cancelada.',
+      activationNotFinishable: 'A ativação ainda não pode ser finalizada.',
+      activationExpired: 'O prazo desta ativação terminou.',
+      activationNotResendable: 'Ainda não é possível solicitar outro SMS.',
+      notFound: 'Ativação não encontrada.',
+    };
+    return NextResponse.json({ error: messages[error.code] || 'Não foi possível concluir agora. Tente novamente.' }, { status: error.code === 'insufficientBalance' ? 503 : 502 });
+  }
+  return NextResponse.json({ error: 'Não foi possível concluir agora. Tente novamente.' }, { status: 502 });
+}
+
+export async function GET(req: NextRequest) {
+  const user = await getSessionUser();
+  if (!user) return NextResponse.json({ error: 'Faça login para continuar' }, { status: 401 });
+  try {
+    const action = req.nextUrl.searchParams.get('action');
+    if (action === 'offers') {
+      const profile = await prisma.profile.findUnique({ where: { id: user.id }, select: { markupPercent: true } });
+      if (!profile) return NextResponse.json({ error: 'Conta não encontrada.' }, { status: 404 });
+      return NextResponse.json({ offers: await getStoreOffers(Number(profile.markupPercent)) });
+    }
+    if (action === 'balance') {
+      const profile = await prisma.profile.findUnique({ where: { id: user.id }, select: { balanceCents: true, isAdmin: true } });
+      if (!profile) return NextResponse.json({ error: 'Conta não encontrada.' }, { status: 404 });
+      return NextResponse.json({ balance_cents: Number(profile.balanceCents), is_admin: profile.isAdmin });
+    }
+    if (action === 'active') {
+      const data = await prisma.activation.findMany({ where: { userId: user.id, status: { in: ['active', 'received'] } }, orderBy: { createdAt: 'desc' }, take: 50 });
+      return NextResponse.json({ data: data.map(a => ({ id: a.id, phone: a.phone, service: a.service, country: a.country, charge_cents: Number(a.chargeCents), status: a.status, created_at: a.createdAt })) });
+    }
+    if (action === 'history') {
+      const data = await prisma.walletTransaction.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, take: 30 });
+      return NextResponse.json({ data: data.map(t => ({ id: t.id, amount_cents: Number(t.amountCents), kind: t.kind, description: t.description, created_at: t.createdAt })) });
+    }
+    if (action === 'otp') {
+      const id = req.nextUrl.searchParams.get('id');
+      if (!id) return NextResponse.json({ error: 'Ativação inválida' }, { status: 400 });
+      const owned = await prisma.activation.findFirst({ where: { id, userId: user.id } });
+      if (!owned) return NextResponse.json({ error: 'Ativação não encontrada' }, { status: 404 });
+      const activation = await smsfull<any>(`/activations/${encodeURIComponent(owned.providerId)}`);
+      if (activation.status === 'codeReceived' || activation.status === 'resendRequested') {
+        await prisma.activation.update({ where: { id: owned.id }, data: { status: 'received' } });
+      } else if (['cancelled', 'expired'].includes(activation.status) && owned.status !== 'cancelled') {
+        await refundActivation(owned.id, user.id);
+      } else if (activation.status === 'finished') {
+        await prisma.activation.update({ where: { id: owned.id }, data: { status: 'finished' } });
+      }
+      return NextResponse.json({ data: { smsCode: activation.latestCode ?? null, smsText: null, receivedAt: activation.createdAt ?? null } });
+    }
+    return NextResponse.json({ error: 'Ação inválida' }, { status: 400 });
+  } catch (error) { return publicError(error); }
+}
+
+async function refundActivation(id: string, userId: string) {
+  await prisma.$transaction(async tx => {
+    const activation = await tx.activation.findFirst({ where: { id, userId } });
+    if (!activation) throw new Error('Activation not found');
+    if (activation.status === 'cancelled') return;
+    await tx.activation.update({ where: { id }, data: { status: 'cancelled' } });
+    await tx.profile.update({ where: { id: userId }, data: { balanceCents: { increment: activation.chargeCents } } });
+    await tx.walletTransaction.create({ data: { userId, amountCents: activation.chargeCents, kind: 'refund', description: 'Reembolso de ativação cancelada', activationId: id } });
+  });
+}
+
+export async function POST(req: NextRequest) {
+  const user = await getSessionUser();
+  if (!user) return NextResponse.json({ error: 'Faça login para continuar' }, { status: 401 });
+  try {
+    const { action, ...payload } = await req.json();
+    if (action === 'buy') {
+      const service = String(payload.service || '').toLowerCase();
+      const country = Number(payload.country);
+      if (!['wa', 'tg'].includes(service) || !Number.isInteger(country) || country < 0 || country > 999) return NextResponse.json({ error: 'Selecione serviço e país' }, { status: 400 });
+      const profile = await prisma.profile.findUnique({ where: { id: user.id }, select: { markupPercent: true, balanceCents: true } });
+      if (!profile) return NextResponse.json({ error: 'Conta não encontrada.' }, { status: 404 });
+      const offer = (await getStoreOffers(Number(profile.markupPercent))).find(item => item.service === service && item.country === country);
+      if (!offer || offer.available < 1) return NextResponse.json({ error: 'Esta opção não está disponível no momento.' }, { status: 409 });
+      if (Number(profile.balanceCents) < Math.ceil(offer.retailPriceBrl * 100)) return NextResponse.json({ error: 'Saldo insuficiente para esta compra.' }, { status: 402 });
+      const activation = await smsfull<any>('/activations', { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ serviceId: offer.serviceId, countryId: country }) });
+      const providerCost = Number(activation.price);
+      if (!activation?.id || !activation.phoneNumber || !Number.isFinite(providerCost) || providerCost <= 0) throw new Error('Invalid activation response');
+      const providerCostCents = BigInt(Math.ceil(providerCost * 100));
+      const chargeCents = BigInt(Math.ceil(Number(providerCostCents) * (1 + Number(profile.markupPercent) / 100)));
+      const activationId = await prisma.$transaction(async tx => {
+        const debit = await tx.profile.updateMany({ where: { id: user.id, balanceCents: { gte: chargeCents } }, data: { balanceCents: { decrement: chargeCents } } });
+        if (debit.count !== 1) throw new Error('Saldo insuficiente');
+        const item = await tx.activation.create({ data: { userId: user.id, providerId: String(activation.id), phone: String(activation.phoneNumber), service, country, providerCostCents, chargeCents, status: activation.status === 'codeReceived' ? 'received' : 'active' } });
+        await tx.walletTransaction.create({ data: { userId: user.id, amountCents: -chargeCents, kind: 'purchase', description: 'Compra de ativação SMS', activationId: item.id } });
+        return item.id;
+      });
+      return NextResponse.json({ data: [{ id: activationId, phone: String(activation.phoneNumber), service, country, charge_cents: Number(chargeCents), status: activation.status === 'codeReceived' ? 'received' : 'active' }] }, { status: 201 });
+    }
+    if ((action === 'cancel' || action === 'finish') && typeof payload.id === 'string') {
+      const owned = await prisma.activation.findFirst({ where: { id: payload.id, userId: user.id } });
+      if (!owned) return NextResponse.json({ error: 'Ativação não encontrada' }, { status: 404 });
+      await smsfull(`/activations/${encodeURIComponent(owned.providerId)}/${action}`, { method: 'POST' });
+      if (action === 'cancel') await refundActivation(owned.id, user.id);
+      else await prisma.activation.update({ where: { id: owned.id }, data: { status: 'finished' } });
+      return NextResponse.json({ ok: true });
+    }
+    return NextResponse.json({ error: 'Ação inválida' }, { status: 400 });
+  } catch (error) { return publicError(error); }
+}

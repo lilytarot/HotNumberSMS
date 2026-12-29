@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+  schemas   = ["public"]
+}
+
+model AppUser {
+  id                 String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email              String                   @unique
+  passwordHash       String                   @map("password_hash")
+  emailVerifiedAt    DateTime?                @map("email_verified_at") @db.Timestamptz(6)
+  createdAt          DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  profile            Profile?
+  resetTokens        PasswordResetToken[]
+  verificationTokens EmailVerificationToken[]
+
+  @@map("app_users")
+  @@schema("public")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      AppUser   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("password_reset_tokens")
+  @@schema("public")
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      AppUser   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("email_verification_tokens")
+  @@schema("public")
+}
+
+model Profile {
+  id            String              @id @db.Uuid
+  email         String
+  balanceCents  BigInt              @default(0) @map("balance_cents")
+  markupPercent Decimal             @default(30) @map("markup_percent") @db.Decimal(5, 2)
+  isAdmin       Boolean             @default(false) @map("is_admin")
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  user          AppUser             @relation(fields: [id], references: [id], onDelete: Cascade)
+  activations   Activation[]
+  transactions  WalletTransaction[]
+
+  @@map("profiles")
+  @@schema("public")
+}
+
+model Activation {
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String              @map("user_id") @db.Uuid
+  providerId        String              @unique @map("provider_id")
+  phone             String
+  service           String
+  country           Int
+  providerCostCents BigInt              @map("provider_cost_cents")
+  chargeCents       BigInt              @map("charge_cents")
+  status            String              @default("active")
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  user              Profile             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions      WalletTransaction[]
+
+  @@index([userId, status, createdAt(sort: Desc)])
+  @@map("activations")
+  @@schema("public")
+}
+
+model WalletTransaction {
+  id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String      @map("user_id") @db.Uuid
+  amountCents  BigInt      @map("amount_cents")
+  kind         String
+  description  String
+  activationId String?     @map("activation_id") @db.Uuid
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  user         Profile     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activation   Activation? @relation(fields: [activationId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("wallet_transactions")
+  @@schema("public")
+}
