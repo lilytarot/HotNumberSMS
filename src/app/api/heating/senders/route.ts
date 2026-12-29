@@ -45,9 +45,12 @@ export async function POST(req: NextRequest) {
       const existing = await prisma.senderInstance.findUnique({ where: { providerName } });
       if (existing) return NextResponse.json({ data: { id: existing.id, label: existing.label, provider_name: existing.providerName, status: existing.status, already_registered: true } }, { status: 200 });
       try {
-        const instances = await fetchEvolutionInstances();
-        const found = (Array.isArray(instances) ? instances : []).find((item: any) => String(item?.name || item?.instanceName || item?.instance?.instanceName || '') === providerName);
-        if (!found) return NextResponse.json({ error: 'A instância não foi encontrada na Evolution. Confira o nome exato.' }, { status: 404 });
+        const response = await fetchEvolutionInstances() as any;
+        const instances = Array.isArray(response) ? response : [response?.instances, response?.data, response?.response?.instances, response?.response].find(Array.isArray) || [];
+        const instanceName = (item: any) => String(item?.name || item?.instanceName || item?.instance?.instanceName || item?.instance?.name || '');
+        const normalizeName = (name: string) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().replace(/[^a-z0-9]/g, '');
+        const found = instances.find((item: any) => instanceName(item) === providerName || normalizeName(instanceName(item)) === normalizeName(providerName));
+        if (!found) return NextResponse.json({ error: instances.length ? `Instância não encontrada. Nomes informados pela Evolution: ${instances.map(instanceName).filter(Boolean).join(', ') || 'resposta sem campo de nome'}.` : 'A Evolution respondeu, mas não retornou instâncias. Confirme se EVOLUTION_API_URL aponta para a mesma Evolution onde o QR foi conectado.', evolution_instances: instances.length }, { status: 404 });
         const stateInfo = await evolutionConnectionState(providerName);
         const rawState = String(stateInfo?.instance?.state || stateInfo?.state || found?.connectionStatus || '').toLowerCase();
         const status = ['open', 'connected'].includes(rawState) ? 'conectado' : rawState === 'connecting' ? 'conectando' : 'desconectado';
