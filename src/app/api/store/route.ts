@@ -52,14 +52,20 @@ export async function GET(req: NextRequest) {
       const owned = await prisma.activation.findFirst({ where: { id, userId: user.id } });
       if (!owned) return NextResponse.json({ error: 'Ativação não encontrada' }, { status: 404 });
       const activation = await smsfull<any>(`/activations/${encodeURIComponent(owned.providerId)}`);
+      let activationStatus = owned.status;
+      let refunded = false;
       if (activation.status === 'codeReceived' || activation.status === 'resendRequested') {
         await prisma.activation.update({ where: { id: owned.id }, data: { status: 'received' } });
+        activationStatus = 'received';
       } else if (['cancelled', 'expired'].includes(activation.status) && owned.status !== 'cancelled') {
         await refundActivation(owned.id, user.id);
+        activationStatus = 'cancelled';
+        refunded = true;
       } else if (activation.status === 'finished') {
         await prisma.activation.update({ where: { id: owned.id }, data: { status: 'finished' } });
+        activationStatus = 'finished';
       }
-      return NextResponse.json({ data: { smsCode: activation.latestCode ?? null, smsText: null, receivedAt: activation.createdAt ?? null } });
+      return NextResponse.json({ data: { smsCode: activation.latestCode ?? null, smsText: null, receivedAt: activation.createdAt ?? null, activationStatus, refunded } });
     }
     return NextResponse.json({ error: 'Ação inválida' }, { status: 400 });
   } catch (error) { return publicError(error); }
@@ -107,6 +113,8 @@ export async function POST(req: NextRequest) {
     if ((action === 'cancel' || action === 'finish') && typeof payload.id === 'string') {
       const owned = await prisma.activation.findFirst({ where: { id: payload.id, userId: user.id } });
       if (!owned) return NextResponse.json({ error: 'Ativação não encontrada' }, { status: 404 });
+      if (action === 'cancel' && owned.status === 'cancelled') return NextResponse.json({ ok: true, already_cancelled: true, refunded: true });
+      if (action === 'cancel' && owned.status !== 'active') return NextResponse.json({ error: 'Esta ativação já foi encerrada ou recebeu um código e não pode mais ser cancelada.' }, { status: 409 });
       await smsfull(`/activations/${encodeURIComponent(owned.providerId)}/${action}`, { method: 'POST' });
       if (action === 'cancel') await refundActivation(owned.id, user.id);
       else await prisma.activation.update({ where: { id: owned.id }, data: { status: 'finished' } });
