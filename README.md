@@ -45,7 +45,7 @@ Preencha as variáveis do `.env.local`:
 - `NEXT_PUBLIC_SITE_URL`: origem da aplicação, usada para montar links de recuperação.
 - `SMTP_USER`/`SMTP_FROM_EMAIL`: remetente Gmail `hotnumbersms@gmail.com`; `SMTP_APP_PASSWORD`: senha de app Google, não a senha normal da conta.
 - `SYNCPAY_CLIENT_ID` e `SYNCPAY_CLIENT_SECRET`: credenciais privadas da API SyncPay; ficam somente no servidor.
-- `SYNCPAY_WEBHOOK_URL`: rota pública de confirmação. O exemplo já aponta para `https://hotnumbersms.vercel.app/api/payments/syncpay/webhook`.
+- `SYNCPAY_WEBHOOK_URL`: rota pública de confirmação. O exemplo já aponta para `https://www.hotnumbersms.shop/api/payments/syncpay/webhook`.
 - `SYNCPAY_WEBHOOK_SECRET`: segredo de assinatura retornado uma única vez quando o webhook é criado.
 
 A vitrine mostra apenas WhatsApp e Telegram. Os preços SmsFull são retornados em reais; a margem configurada no perfil do cliente é aplicada no servidor.
@@ -68,6 +68,6 @@ Para cadastrar o webhook automaticamente:
 2. Preencha no `.env.local` `SYNCPAY_CLIENT_ID` e `SYNCPAY_CLIENT_SECRET`. Confirme `SYNCPAY_WEBHOOK_URL` com o domínio de produção.
 3. Execute `npm run syncpay:webhook`. O script solicita um token temporário, cria o webhook com evento `transaction` para todos os produtos e salva o segredo de assinatura em `SYNCPAY_WEBHOOK_SECRET` no `.env.local`, sem exibi-lo.
 4. Na Vercel, em **Settings → Environment Variables**, cadastre `SYNCPAY_CLIENT_ID`, `SYNCPAY_CLIENT_SECRET` e `SYNCPAY_WEBHOOK_SECRET` para **Production**. Para o último, copie o valor de `SYNCPAY_WEBHOOK_SECRET` do `.env.local`. Mantenha os três como variáveis privadas e faça um novo deploy.
-5. Na SyncPay, confira em **Webhooks** o evento `transaction`, a URL `https://hotnumbersms.vercel.app/api/payments/syncpay/webhook` e o teste de entrega. A resposta esperada é HTTP 200. Se o teste ocorreu antes do segredo estar configurado na Vercel, use **Enviar teste** depois do deploy.
+5. Na SyncPay, confira em **Webhooks** o evento `transaction`, a URL `https://www.hotnumbersms.shop/api/payments/syncpay/webhook` e o teste de entrega. A resposta esperada é HTTP 200. Se o teste ocorreu antes do segredo estar configurado na Vercel, use **Enviar teste** depois do deploy.
 
 O webhook oficial pode enviar eventos de Pix ou cartão; a loja só processa eventos `pix`. O campo `SYNCPAY_WEBHOOK_SECRET` é diferente do `SYNCPAY_CLIENT_SECRET`. Se o segredo do webhook for perdido, crie outro ou rotacione o segredo no painel da SyncPay e atualize a variável na Vercel.
