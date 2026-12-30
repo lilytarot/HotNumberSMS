@@ -70,6 +70,8 @@ model Profile {
   transactions      WalletTransaction[]
   pixPayments       PixPayment[]
   couponRedemptions CouponRedemption[]
+  supportTickets   SupportTicket[]
+  supportMessages  SupportMessage[]
 
   @@map("profiles")
   @@schema("public")
@@ -93,6 +95,38 @@ model Activation {
 
   @@index([userId, status, createdAt(sort: Desc)])
   @@map("activations")
+  @@schema("public")
+}
+
+model SupportTicket {
+  id        String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  subject   String           @db.VarChar(160)
+  product   String           @db.VarChar(24)
+  status    String           @default("open") @db.VarChar(24)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user      Profile          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages  SupportMessage[]
+
+  @@index([userId, status, updatedAt(sort: Desc)])
+  @@index([status, updatedAt(sort: Desc)])
+  @@map("support_tickets")
+  @@schema("public")
+}
+
+model SupportMessage {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ticketId    String        @map("ticket_id") @db.Uuid
+  senderId    String        @map("sender_id") @db.Uuid
+  body        String        @db.VarChar(5000)
+  attachments Json          @default("[]")
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  ticket      SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender      Profile       @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@map("support_messages")
   @@schema("public")
 }
 

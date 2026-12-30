@@ -39,12 +39,14 @@ export async function GET() {
   try {
     const now = new Date();
     const since14Days = new Date(now.getTime() - 13 * 24 * 60 * 60 * 1000);
-    const [profiles, salesAggregate, recentSales, stock, activations] = await Promise.all([
+    const [profiles, salesAggregate, recentSales, stock, activations, ticketsOpen, ticketsClosed] = await Promise.all([
       prisma.profile.findMany({ select: { id: true, email: true, balanceCents: true, createdAt: true, isActive: true, suspendedUntil: true, isAdmin: true, user: { select: { emailVerifiedAt: true } } }, orderBy: { createdAt: 'desc' }, take: 500 }),
       prisma.activation.aggregate({ where: { status: { not: 'cancelled' } }, _count: { _all: true }, _sum: { chargeCents: true, providerCostCents: true } }),
       prisma.activation.findMany({ where: { status: { not: 'cancelled' }, createdAt: { gte: since14Days } }, select: { chargeCents: true, providerCostCents: true, createdAt: true } }),
       getStoreOffers(0).catch(() => null),
       prisma.activation.findMany({ orderBy: { createdAt: 'desc' }, take: 500, include: { user: { select: { email: true } } } }),
+      prisma.supportTicket.count({ where: { status: 'open' } }),
+      prisma.supportTicket.count({ where: { status: 'closed' } }),
     ]);
     const salesByDay = Array.from({ length: 14 }, (_, index) => {
       const date = new Date(since14Days); date.setDate(date.getDate() + index);
@@ -57,7 +59,7 @@ export async function GET() {
     return NextResponse.json({
       data: profiles.filter(profile => !profile.isAdmin).map(profile => ({ id: profile.id, email: profile.email, balance_cents: Number(profile.balanceCents), created_at: profile.createdAt, is_active: profile.isActive, suspended_until: profile.suspendedUntil, email_verified: Boolean(profile.user.emailVerifiedAt) })),
       activations: activations.map(item => ({ id: item.id, customer_email: item.user.email, phone: item.phone, service: item.service, country: item.country, country_name: stock?.find(offer => offer.country === item.country && offer.service === item.service)?.countryName || `País ${item.country}`, provider_cost_cents: Number(item.providerCostCents), charge_cents: Number(item.chargeCents), status: item.status, cancellation_reason: item.cancellationReason, created_at: item.createdAt })),
-      metrics: { sales_count: salesAggregate._count._all, gross_cents: Number(salesAggregate._sum.chargeCents || BigInt(0)), net_cents: Number((salesAggregate._sum.chargeCents || BigInt(0)) - (salesAggregate._sum.providerCostCents || BigInt(0))), stock_whatsapp: stockByService.wa, stock_telegram: stockByService.tg, stock_available: stock !== null, tickets_open: 0, tickets_closed: 0, sales_by_day: salesByDay },
+      metrics: { sales_count: salesAggregate._count._all, gross_cents: Number(salesAggregate._sum.chargeCents || BigInt(0)), net_cents: Number((salesAggregate._sum.chargeCents || BigInt(0)) - (salesAggregate._sum.providerCostCents || BigInt(0))), stock_whatsapp: stockByService.wa, stock_telegram: stockByService.tg, stock_available: stock !== null, tickets_open: ticketsOpen, tickets_closed: ticketsClosed, sales_by_day: salesByDay },
     }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
   } catch {
     return NextResponse.json({ error: 'Não foi possível carregar os dados administrativos.' }, { status: 503 });

@@ -27,24 +27,26 @@ export async function POST(req: NextRequest) {
     if (!plan) return NextResponse.json({ error: 'Plano não encontrado.' }, { status: 404 });
     if (!profile) return NextResponse.json({ error: 'Conta não encontrada.' }, { status: 404 });
     if (profile.isAdmin) return NextResponse.json({ error: 'A conta administrativa não pode contratar planos.' }, { status: 403 });
-    const amountCents = Number(plan.priceCents);
     const now = new Date();
     const intent = await prisma.$transaction(async (tx) => {
-      const active = await tx.heatingSubscription.findFirst({ where: { userId: user.id, status: 'active', expiresAt: { gt: now } }, orderBy: { expiresAt: 'desc' }, select: { id: true } });
+      const active = await tx.heatingSubscription.findFirst({ where: { userId: user.id, status: 'active', expiresAt: { gt: now } }, orderBy: { expiresAt: 'desc' }, select: { id: true, expiresAt: true } });
       const paid = active ? null : await tx.heatingSubscription.findFirst({ where: { userId: user.id, status: 'paid' }, orderBy: { createdAt: 'desc' }, select: { id: true } });
       const awaiting = active || paid ? null : await tx.heatingSubscription.findFirst({ where: { userId: user.id, status: 'awaiting_payment' }, orderBy: { createdAt: 'desc' }, select: { id: true, payments: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true } } } });
       if (awaiting && awaiting.payments[0] && ['creating', 'pending', 'unknown'].includes(awaiting.payments[0].status)) throw new Error('PAYMENT_PENDING');
       const subscriptionId = active?.id || paid?.id || (awaiting?.id ?? (await tx.heatingSubscription.create({ data: { userId: user.id, planId: plan.id, status: 'awaiting_payment', durationDays: 0 }, select: { id: true } })).id);
+      const renewalDiscount = Boolean(active?.expiresAt && active.expiresAt.getTime() - now.getTime() <= 3 * 24 * 60 * 60 * 1000);
+      const baseAmountCents = Number(plan.priceCents);
+      const amountCents = renewalDiscount ? Math.round(baseAmountCents * 0.8) : baseAmountCents;
       const existingPayment = await tx.pixPayment.findFirst({ where: { subscriptionId, purpose: 'heating_plan', status: { in: ['creating', 'pending', 'unknown'] } }, select: { id: true } });
       if (existingPayment) throw new Error('PAYMENT_PENDING');
       const payment = await tx.pixPayment.create({ data: { userId: user.id, amountCents: BigInt(amountCents), purpose: 'heating_plan', subscriptionId, heatingPlanId: plan.id, status: 'creating' }, select: { id: true } });
-      return { subscriptionId, paymentId: payment.id };
+      return { subscriptionId, paymentId: payment.id, amountCents, baseAmountCents, discountPercent: renewalDiscount ? 20 : 0 };
     }, { isolationLevel: 'Serializable' });
     try {
-      const created = await createSyncPayPix({ amountCents, name, cpf, email: profile.email, phone, description: `HotNumber Aquecimento ${plan.days} dias ${intent.paymentId}` });
+      const created = await createSyncPayPix({ amountCents: intent.amountCents, name, cpf, email: profile.email, phone, description: `HotNumber Aquecimento ${plan.days} dias ${intent.paymentId}` });
       const payment = await prisma.pixPayment.update({ where: { id: intent.paymentId }, data: { syncpayIdentifier: created.identifier, pixCode: created.pixCode, status: 'pending' }, select: { id: true, amountCents: true, pixCode: true, status: true, createdAt: true } });
-      await prisma.heatingAuditLog.create({ data: { actorUserId: user.id, action: 'subscription_payment_created', entityType: 'subscription', entityId: intent.subscriptionId, metadata: { paymentId: payment.id, planId: plan.id, amountCents } } });
-      return NextResponse.json({ data: { id: payment.id, subscription_id: intent.subscriptionId, amount_cents: Number(payment.amountCents), pix_code: payment.pixCode, status: payment.status, created_at: payment.createdAt } }, { status: 201 });
+      await prisma.heatingAuditLog.create({ data: { actorUserId: user.id, action: 'subscription_payment_created', entityType: 'subscription', entityId: intent.subscriptionId, metadata: { paymentId: payment.id, planId: plan.id, baseAmountCents: intent.baseAmountCents, discountPercent: intent.discountPercent, amountCents: intent.amountCents } } });
+      return NextResponse.json({ data: { id: payment.id, subscription_id: intent.subscriptionId, amount_cents: Number(payment.amountCents), base_amount_cents: intent.baseAmountCents, discount_percent: intent.discountPercent, pix_code: payment.pixCode, status: payment.status, created_at: payment.createdAt } }, { status: 201 });
     } catch (error) {
       const uncertain = error instanceof SyncPayError && error.code === 'connection';
       await prisma.$transaction(async (tx) => {

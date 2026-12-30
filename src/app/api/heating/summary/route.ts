@@ -38,6 +38,7 @@ export async function GET() {
         started_at: subscription.startedAt,
         expires_at: subscription.expiresAt,
         remaining_days: remainingDays(subscription.expiresAt, now),
+        renewal_discount_eligible: subscription.status === 'active' && Boolean(subscription.expiresAt && subscription.expiresAt > now && subscription.expiresAt.getTime() - now.getTime() <= 3 * 24 * 60 * 60 * 1000),
         plan: { id: subscription.plan.id, name: subscription.plan.name, days: subscription.plan.days, price_cents: Number(subscription.plan.priceCents) },
         recipient: subscription.recipient ? { id: subscription.recipient.id, country_code: subscription.recipient.countryCode, country_name: subscription.recipient.countryName, phone_e164: subscription.recipient.phoneE164, status: subscription.recipient.status, consent_accepted_at: subscription.recipient.consentAcceptedAt, last_message_at: subscription.recipient.lastMessageAt, total_messages_sent: subscription.recipient.totalMessagesSent } : null,
         latest_payment: subscription.payments[0] ? { id: subscription.payments[0].id, amount_cents: Number(subscription.payments[0].amountCents), status: subscription.payments[0].status, pix_code: subscription.payments[0].pixCode, created_at: subscription.payments[0].createdAt } : null,
