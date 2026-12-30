@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Check, Copy, QrCode, ShieldCheck, Tag } from 'lucide-react';
+import { trackMetaEvent } from './meta-pixel';
 
 type PixPayment = {
   id: string;
@@ -61,6 +62,7 @@ export default function PixTopup({ onPaid }: { onPaid: () => void }) {
         if (data.uncertain) setNotice('A resposta da SyncPay ficou inconclusiva. Não crie outra cobrança agora; confira a carteira e o histórico antes de tentar novamente.');
         throw new Error(data.error || 'Não foi possível gerar o Pix.');
       }
+      trackMetaEvent('InitiateCheckout', { content_name: 'Adicionar saldo via Pix', content_type: 'product', value: Number(data.data?.amount_cents ?? Math.round(Number(amount) * 100)) / 100, currency: 'BRL' });
       setNotice('Pix criado. Faça o pagamento e aguarde a confirmação automática.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível gerar o Pix.');
