@@ -511,3 +511,23 @@ footer{color:#8b847d}
   .admin-console-collapsed .admin-console-content{min-width:0}
 }
 @media(max-width:760px){.admin-sidebar-toggle{display:none!important}.admin-console-collapsed{display:block}.admin-console-collapsed .admin-console-sidebar{width:100%}}
+
+/* Customer sidebar: clearer brand stack and a usable compact rail. */
+@media(min-width:601px){
+  .sidebar .mobile-sidebar-top{display:flex;flex-direction:column;align-items:stretch;width:100%}
+  .sidebar:not(.sidebar-collapsed) .brand-sidebar{width:100%;min-height:0;display:flex;flex-direction:column;align-items:center;gap:10px;margin:-4px 0 18px;padding:4px 4px 16px;border-bottom:1px solid #ffffff16}
+  .sidebar:not(.sidebar-collapsed) .brand-sidebar img{width:min(205px,100%);max-width:205px}
+  .sidebar:not(.sidebar-collapsed) .sidebar-collapse-toggle{width:36px;height:32px;margin:0 auto;border-color:#392a1e;background:#171310}
+  .sidebar-collapsed{width:106px!important;padding-right:12px!important;padding-left:12px!important}
+  .sidebar-collapsed .mobile-sidebar-top{align-items:center}
+  .sidebar-collapsed .brand-sidebar{width:100%;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:9px;margin:0 0 16px;padding:2px 0 14px;border-bottom:1px solid #ffffff16}
+  .sidebar-collapsed .brand-sidebar img{width:54px;max-width:54px;height:54px;object-fit:contain}
+  .sidebar-collapsed .sidebar-collapse-toggle{width:36px;height:32px;margin:0 auto}
+  .sidebar-collapsed .desktop-balance-card{width:100%;min-width:0;padding:10px 6px;margin:0 0 19px;border-radius:13px;text-align:center}
+  .sidebar-collapsed .desktop-balance-card>small{font-size:8px;letter-spacing:.06em;white-space:nowrap}
+  .sidebar-collapsed .desktop-balance-card strong{margin:6px 0 9px;font-size:12px;letter-spacing:-.35px;white-space:nowrap}
+  .sidebar-collapsed .desktop-balance-card button{width:36px;height:34px;min-height:34px;margin:0 auto;padding:0;display:grid;place-items:center}
+  .sidebar-collapsed .nav{width:48px;min-width:48px;min-height:44px}
+  .layout:has(.sidebar-collapsed) .purchase-preview{left:calc(106px + 24px + max(0px,(100vw - 1398px)/2));right:calc(24px + max(0px,(100vw - 1398px)/2))}
+}
+@media(max-width:800px) and (min-width:601px){.layout:has(.sidebar-collapsed) .purchase-preview{left:129px;right:18px}}
