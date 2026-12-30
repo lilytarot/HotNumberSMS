@@ -476,3 +476,38 @@ footer{color:#8b847d}
 @media(min-width:601px){.sidebar-collapsed .brand-sidebar img{width:38px;max-width:38px;height:38px}.sidebar-collapsed .desktop-balance-card button{min-height:32px;padding:0;border-radius:9px}.sidebar-collapsed .nav{font-size:0!important}.sidebar-collapsed .nav span{display:none!important}.sidebar-collapsed .side-foot>.user{gap:0}.sidebar-collapsed .side-foot .user button{width:34px;height:34px;display:grid;place-items:center;padding:0;border:1px solid #ffffff18;border-radius:9px;background:#171717}.layout:has(.sidebar-collapsed) .purchase-preview{left:calc(78px + 24px + max(0px,(100vw - 1398px)/2));right:calc(24px + max(0px,(100vw - 1398px)/2))}}
 @media(max-width:800px) and (min-width:601px){.layout:has(.sidebar-collapsed) .purchase-preview{left:101px;right:18px}}
 @media(max-width:600px){.layout:has(.sidebar-collapsed) .purchase-preview{left:10px;right:10px}}
+@media(min-width:761px){
+  .admin-console{grid-template-columns:264px minmax(0,1fr);transition:grid-template-columns .2s ease}
+  .admin-console-sidebar{z-index:5;padding:20px 14px;background:radial-gradient(ellipse at 50% 0,#211309 0,transparent 42%),linear-gradient(180deg,#0b0a09 0%,#11100f 100%);border-right:1px solid #2c251f}
+  .admin-console-brand{height:auto;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:14px;margin:-4px 0 20px;padding:2px 0 18px;border-bottom:1px solid #ffffff14}
+  .admin-console-brand img{width:182px;max-height:96px;object-fit:contain}
+  .admin-sidebar-toggle{width:100%;height:34px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid #34271c;border-radius:9px;background:#171310;color:#b9afa5;font-size:11px;font-weight:650;transition:background .15s,border-color .15s,color .15s}
+  .admin-sidebar-toggle::after{content:attr(aria-label)}
+  .admin-sidebar-toggle:hover{border-color:#8b480f;background:#21170f;color:#ff9a27}
+  .admin-console-label{padding:0 10px 10px;color:#877e75;font-size:9px;letter-spacing:.16em}
+  .admin-console-nav{position:relative;width:100%;height:44px;flex:none;gap:12px;margin:2px 0;padding:0 12px;border:1px solid transparent;border-radius:10px;color:#bfb8b0;font-size:12px;font-weight:600;transition:background .16s,border-color .16s,color .16s,transform .16s}
+  .admin-console-nav:hover{background:#ffffff08;color:#fff;transform:translateX(1px)}
+  .admin-console-nav.active{border-color:#7a3b0b;background:linear-gradient(100deg,#ff6a0025,#ff8c000b);color:#ff9a27;box-shadow:inset 3px 0 #ff7900}
+  .admin-console-nav.active svg{filter:drop-shadow(0 0 5px #ff8c0050)}
+  .admin-console-account{gap:10px;padding:14px 8px 2px;border-top:1px solid #ffffff16;color:#aaa198;font-size:11px}
+  .admin-console-account span{font-size:11px}
+  .admin-console-account button{min-height:36px;width:100%;padding:0 10px;border:1px solid #ffffff12;border-radius:9px;background:#ffffff06;color:#d7d0ca;font-size:11px;transition:background .15s,color .15s,border-color .15s}
+  .admin-console-account button:hover{border-color:#76330e;background:#24130c;color:#ff9852}
+  .admin-console-collapsed{grid-template-columns:78px minmax(0,1fr)}
+  .admin-console-collapsed .admin-console-sidebar{align-items:center;padding:18px 10px}
+  .admin-console-collapsed .admin-console-brand{width:100%;gap:12px;margin:0 0 18px;padding:0 0 16px}
+  .admin-console-collapsed .admin-console-brand img{width:42px;height:42px;object-fit:contain}
+  .admin-console-collapsed .admin-sidebar-toggle{width:42px;height:36px;padding:0;font-size:0}
+  .admin-console-collapsed .admin-sidebar-toggle::after{content:none}
+  .admin-console-collapsed .admin-sidebar-toggle svg{width:17px;height:17px}
+  .admin-console-collapsed .admin-sidebar-toggle[aria-label='Expandir menu']::after{content:none}
+  .admin-console-collapsed .admin-console-label{display:none}
+  .admin-console-collapsed .admin-console-nav{width:48px;justify-content:center;gap:0;padding:0;font-size:0}
+  .admin-console-collapsed .admin-console-nav svg{flex:none}
+  .admin-console-collapsed .admin-console-account{width:100%;align-items:center;padding:12px 0 0;font-size:0}
+  .admin-console-collapsed .admin-console-account span{display:none}
+  .admin-console-collapsed .admin-console-account button{width:42px;height:38px;justify-content:center;padding:0;font-size:0}
+  .admin-console-collapsed .admin-console-account button svg{flex:none}
+  .admin-console-collapsed .admin-console-content{min-width:0}
+}
+@media(max-width:760px){.admin-sidebar-toggle{display:none!important}.admin-console-collapsed{display:block}.admin-console-collapsed .admin-console-sidebar{width:100%}}

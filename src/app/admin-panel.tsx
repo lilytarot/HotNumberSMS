@@ -5,7 +5,7 @@ import Image from 'next/image';
 import QRCode from 'qrcode';
 import HeatingPanel from './heating-panel';
 import SupportPanel from './support-panel';
-import { Activity, Check, Code2, Copy, ExternalLink, KeyRound, LogOut, ShieldCheck, Trash2, RefreshCw, Plus, Smartphone, Image as ImageIcon, Eye, LayoutDashboard, Users, DollarSign, ShoppingBag, CircleDollarSign, Ticket, UserPlus, Pause, Play, Ban, RotateCcw, Search, X } from 'lucide-react';
+import { Activity, Check, Code2, Copy, ExternalLink, KeyRound, LogOut, ShieldCheck, Trash2, RefreshCw, Plus, Smartphone, Image as ImageIcon, Eye, LayoutDashboard, Users, DollarSign, ShoppingBag, CircleDollarSign, Ticket, UserPlus, Pause, Play, Ban, RotateCcw, Search, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 
 type ApiKey = { id: string; label: string; prefix: string; created_at: string; last_used_at: string | null };
 type Sender = { id:string;label:string;provider_name:string;number:string|null;country_code:string;language:string;status:string;daily_limit:number;sends_paused:boolean;typing_enabled:boolean;typing_max_seconds:number;last_synced_at:string|null;last_error:string|null };
@@ -23,6 +23,8 @@ export default function AdminPanel({ email, onSignOut }: { email: string; onSign
   const [busy, setBusy] = useState(false);
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
   const [copied, setCopied] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  useEffect(() => { const sync = () => { if (window.innerWidth <= 760) setSidebarCollapsed(false); }; sync(); window.addEventListener('resize', sync); return () => window.removeEventListener('resize', sync); }, []);
   const [tab,setTab]=useState<'dashboard'|'clients'|'senders'|'numbers'|'heating'|'tickets'|'api'|'media'>('dashboard');
   const [customers,setCustomers]=useState<Customer[]>([]); const [soldActivations,setSoldActivations]=useState<SoldActivation[]>([]); const [metrics,setMetrics]=useState<DashboardMetrics|null>(null); const [customerSearch,setCustomerSearch]=useState(''); const [customerDialog,setCustomerDialog]=useState<CustomerDialog>(null); const [customerEmail,setCustomerEmail]=useState(''); const [customerValue,setCustomerValue]=useState(''); const [suspendDays,setSuspendDays]=useState('7');
   const [senders,setSenders]=useState<Sender[]>([]);
@@ -104,9 +106,9 @@ export default function AdminPanel({ email, onSignOut }: { email: string; onSign
   const formatMoney=(cents:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(cents/100);
   const formatSize=(bytes:number)=>bytes<1024*1024?`${(bytes/1024).toFixed(0)} KB`:`${(bytes/1024/1024).toFixed(1)} MB`;
 
-  return <main className="admin-console">
+  return <main className={sidebarCollapsed?"admin-console admin-console-collapsed":"admin-console"}>
     <aside className="admin-console-sidebar">
-      <div className="admin-console-brand"><Image src="/logonovo.png" alt="HotNumber" width={220} height={110} priority /></div>
+      <div className="admin-console-brand"><Image src={sidebarCollapsed?"/iconeoculto.png":"/logonovo.png"} alt="HotNumber" width={sidebarCollapsed?42:220} height={sidebarCollapsed?42:110} priority /><button type="button" className="admin-sidebar-toggle" onClick={()=>setSidebarCollapsed(value=>!value)} title={sidebarCollapsed?"Expandir menu":"Recolher menu"} aria-label={sidebarCollapsed?"Expandir menu":"Recolher menu"}>{sidebarCollapsed?<PanelLeftOpen size={17}/>:<PanelLeftClose size={17}/>}</button></div>
       <div className="admin-console-label">PAINEL ADMINISTRATIVO</div>
       <button type="button" className={'admin-console-nav '+(tab==='dashboard'?'active':'')} onClick={()=>setTab('dashboard')}><LayoutDashboard size={18} /> Dashboard</button>
       <button type="button" className={'admin-console-nav '+(tab==='clients'?'active':'')} onClick={()=>setTab('clients')}><Users size={18} /> Clientes</button>
