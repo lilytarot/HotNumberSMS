@@ -233,3 +233,235 @@ footer{color:#8b847d}
 .admin-sender-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:16px 0;border-top:1px solid #f0ece8}.admin-sender-details{min-width:0;display:grid;gap:6px}.admin-sender-details>strong{font-size:13px}.admin-sender-details>code{color:#4f4943;font-size:11px}.admin-sender-details>small{color:#817971;font-size:10px}.admin-typing-settings{display:flex;align-items:center;gap:16px;margin-top:5px}.admin-typing-settings label{display:flex;align-items:center;gap:7px;color:#635c55;font-size:11px;font-weight:650}.admin-typing-settings input[type=checkbox]{accent-color:#f66b00}.admin-typing-settings select{padding:5px 8px;border:1px solid #e4ddd6;border-radius:7px;background:#fff;color:#28231f;font:inherit;font-size:11px}@media(max-width:600px){.admin-sender-row{flex-direction:column}.admin-sender-buttons{justify-content:flex-start}.admin-typing-settings{flex-wrap:wrap}}
 .admin-media-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}.admin-media-heading h2{margin:0;font-size:18px}.admin-media-heading p{margin:5px 0 0;color:#817971;font-size:12px}.admin-media-heading button{display:flex;align-items:center;gap:7px;padding:9px 12px;border:1px solid #e9e2da;border-radius:9px;background:white;color:#514a44;font-size:12px}.admin-media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:13px}.admin-media-card{min-width:0;overflow:hidden;border:1px solid #eee7df;border-radius:12px;background:#fff}.admin-media-preview{height:135px;display:grid;place-items:center;overflow:hidden;background:#f7f5f2;color:#e66a12}.admin-media-preview img,.admin-media-preview video{width:100%;height:100%;object-fit:cover}.admin-media-meta{display:grid;gap:5px;padding:11px}.admin-media-meta strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}.admin-media-meta span,.admin-media-meta small{color:#817971;font-size:10px}.admin-media-actions{display:flex;justify-content:flex-end;gap:7px;padding:0 10px 10px}.admin-media-actions button,.admin-media-actions a{width:31px;height:31px;display:grid;place-items:center;border:1px solid #e9e2da;border-radius:8px;background:#fff;color:#625a52}.admin-media-actions button{color:#bd3d2f}
 .admin-media-tools{display:flex;gap:8px}.admin-media-diagnostic{display:grid;gap:5px;margin:0 0 16px;padding:13px 15px;border:1px solid;border-radius:11px;font-size:12px;line-height:1.45}.admin-media-diagnostic.ready{border-color:#9dd8bd;background:#f0fbf5;color:#146244}.admin-media-diagnostic.unavailable{border-color:#f1b4a9;background:#fff4f2;color:#ae2b1e}.admin-media-diagnostic small{font-size:10px;opacity:.85}@media(max-width:600px){.admin-media-heading{align-items:flex-start;flex-direction:column}.admin-media-tools{width:100%;flex-wrap:wrap}.admin-media-tools button{justify-content:center;flex:1}}
+
+/* Compact mobile account header with breathing room around the original logo. */
+.mobile-sidebar-top{display:contents}
+.mobile-balance-card{display:none}
+@media(max-width:600px){
+  .sidebar{padding:9px 12px 8px}
+  .mobile-sidebar-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:76px;padding:5px 0 9px}
+  .brand-sidebar{flex:0 1 132px;min-width:108px;min-height:0;justify-content:flex-start;padding:0;margin:0;border:0}
+  .brand-sidebar img{display:block;width:132px;max-width:100%;height:auto}
+  .desktop-balance-card{display:none}
+  .sidebar .mobile-balance-card{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1;min-width:0;margin:0;padding:9px 10px;border:1px solid #422309;border-radius:11px;background:#171717}
+  .mobile-balance-card>div{display:grid;gap:3px;min-width:0}
+  .mobile-balance-card>div small{color:#c7c7c7;font-size:8px;letter-spacing:.65px}
+  .mobile-balance-card>div strong{display:block;margin:0;color:#fff;font:800 15px/1.1 Manrope,sans-serif;white-space:nowrap}
+  .mobile-balance-card button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:34px;padding:0 8px;border:0;border-radius:8px;background:linear-gradient(110deg,#e94b0d,#ff8c00);color:#fff;font-size:9px;font-weight:800;white-space:nowrap}
+}
+@media(max-width:360px){
+  .mobile-sidebar-top{gap:7px}
+  .brand-sidebar{flex-basis:112px;min-width:96px}
+  .brand-sidebar img{width:112px}
+  .mobile-balance-card{padding:8px 7px;gap:5px}
+  .mobile-balance-card button{padding:0 6px;font-size:8px}
+}
+
+/* Service and heating plans share one desktop row; mobile keeps messaging apps first. */
+.service-selection{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.service-selection .service-cards{display:contents}
+.service-selection .service-card{min-width:0;min-height:174px;padding:14px 10px}
+.heating-offers{display:contents}
+.heating-offers-track,.heating-offer-group{display:contents}
+.heating-offer-card{min-width:0;min-height:174px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px;padding:16px;border:1px solid #f2d7bf;border-radius:14px;background:linear-gradient(150deg,#fffaf5,#fff2e7);color:#1d1b19;text-align:left;transition:border-color .15s,transform .15s,box-shadow .15s}
+.heating-offer-card:hover,.heating-offer-card:focus-visible{transform:translateY(-2px);border-color:#ff8c00;box-shadow:0 8px 22px #ff790018;outline:none}
+.heating-offer-kicker{color:#d64c0c;font-size:9px;font-weight:850;letter-spacing:.8px}
+.heating-offer-card>strong{font:750 13px/1.4 Manrope,sans-serif}
+.heating-offer-price{color:#e63912;font:850 19px/1 Manrope,sans-serif}
+.heating-offer-card>small{display:flex;align-items:center;gap:5px;color:#8b7463;font-size:10px;font-weight:750}
+@media(max-width:800px){.service-selection{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.service-selection .service-cards{display:contents}.service-selection .service-card{min-height:160px}.heating-offer-card{min-height:160px;padding:13px}}
+@media(max-width:600px){
+  .service-selection{display:block}
+  .service-selection .service-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .service-selection .service-card{min-height:150px;padding:12px 8px}
+  .heating-offers{display:block;overflow:hidden;margin:12px -14px 0;padding:2px 14px 5px}
+  .heating-offers-track{display:flex;width:max-content;animation:heating-offers-marquee 42s linear infinite;will-change:transform}
+  .heating-offer-group{display:flex;gap:10px;padding-right:10px}
+  .heating-offer-card{flex:0 0 72vw;width:72vw;max-width:260px;min-height:142px;gap:8px;padding:14px;border-radius:13px}
+  .heating-offer-card>strong{max-width:220px;font-size:13px}
+  .heating-offer-price{font-size:18px}
+  .heating-offers:hover .heating-offers-track,.heating-offers:focus-within .heating-offers-track{animation-play-state:paused}
+}
+@media(max-width:360px){.heating-offer-card{flex-basis:78vw;width:78vw}}
+@keyframes heating-offers-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.heating-offers-track{animation:none}}
+
+@media(max-width:600px){
+  .mobile-sidebar-top{gap:7px;min-height:78px;padding:8px 0 10px}
+  .brand-sidebar{flex:0 0 112px;min-width:0}
+  .brand-sidebar img{width:112px;max-width:112px}
+  .sidebar .mobile-balance-card{flex:1;min-width:0;gap:6px;padding:8px 8px}
+  .mobile-balance-card>div{flex:1;min-width:0}
+  .mobile-balance-card>div small{font-size:7px;line-height:1.15}
+  .mobile-balance-card>div strong{font-size:13px;letter-spacing:-.25px}
+  .mobile-balance-card button{flex:none;gap:3px;min-height:32px;padding:0 6px;font-size:8px;letter-spacing:-.1px}
+  .mobile-balance-card button svg{width:13px;height:13px;flex:none}
+}
+@media(max-width:360px){.brand-sidebar{flex-basis:102px}.brand-sidebar img{width:102px;max-width:102px}.mobile-balance-card button{padding:0 5px;font-size:7.5px}}
+
+/* Refined heating offer carousel and icon only add funds control. */
+.heating-offer-card{justify-content:space-between;gap:12px;min-height:190px;padding:17px}
+.heating-offer-heading{display:flex;align-items:center;gap:9px;min-height:34px}
+.heating-offer-logo-mark{display:block;flex:none;width:34px;height:34px;overflow:hidden;border-radius:10px;background-color:#171717;background-image:url('/logotipo-oficial.png');background-repeat:no-repeat;background-position:center top;background-size:auto 52px;box-shadow:0 2px 7px #17171718}
+.heating-offer-kicker{font-size:9px;line-height:1.35;letter-spacing:.7px}
+.heating-offer-card>strong{font-size:12px;line-height:1.45}
+.heating-offer-price{font-size:20px}
+.heating-offer-card>small{width:100%;justify-content:space-between;padding-top:9px;border-top:1px solid #f0dfd1;color:#a54a16}
+.heating-offer-card:hover,.heating-offer-card:focus-visible{transform:none}
+@media(max-width:800px){.heating-offer-card{min-height:180px;padding:14px}}
+@media(max-width:600px){
+  .mobile-add-funds{width:34px;height:34px;display:grid!important;place-items:center;padding:0!important;border-radius:9px!important;box-shadow:0 3px 8px #ff6a0033}
+  .mobile-add-funds svg{width:18px;height:18px}
+  .heating-offers-track{animation-duration:96s}
+  .heating-offer-group{flex:0 0 auto;width:max-content;gap:10px;padding-right:10px}
+  .heating-offer-card{flex:0 0 74vw;width:74vw;max-width:280px;min-height:164px;gap:10px;padding:14px 15px}
+  .heating-offer-heading{gap:10px}
+  .heating-offer-logo-mark{width:36px;height:36px;background-size:auto 55px}
+  .heating-offer-card>strong{font-size:13px;line-height:1.45}
+  .heating-offer-price{font-size:19px}
+  .heating-offer-card>small{padding-top:8px}
+}
+@media(max-width:360px){.heating-offer-card{flex-basis:78vw;width:78vw}}
+
+/* Heating cards follow the compact four-row layout requested for HotNumber. */
+.heating-offer-card{display:grid;grid-template-columns:1fr;align-content:center;justify-content:initial;gap:13px;min-height:202px;padding:16px;text-transform:uppercase}
+.heating-offer-heading{display:flex;align-items:center;gap:9px;min-height:38px}
+.heating-offer-fire{display:block;width:38px;height:38px;flex:none;object-fit:contain}
+.heating-offer-kicker{color:#d64c0c;font-size:9px;font-weight:850;letter-spacing:.65px}
+.heating-offer-feature{display:flex;align-items:center;gap:9px;min-height:18px;color:#38312b;font-size:10px;font-weight:800;letter-spacing:.15px;line-height:1.3}
+.heating-offer-feature>svg{width:16px;height:16px;flex:none;color:#e95b08;stroke-width:2.2}
+.heating-offer-price{color:#e63912;font-size:14px;font-weight:900;letter-spacing:.2px}
+.heating-offer-price>svg{color:#e63912}
+@media(max-width:800px){.heating-offer-card{min-height:190px;gap:11px}}
+@media(max-width:600px){
+  .mobile-add-funds{flex:0 0 34px!important;width:34px!important;min-width:34px!important;max-width:34px!important;height:34px!important;padding:0!important}
+  .heating-offers-track{animation-duration:72s}
+  .heating-offer-group{gap:10px}
+  .heating-offer-card{min-height:174px;gap:11px;padding:14px 15px}
+  .heating-offer-heading{gap:10px}
+  .heating-offer-fire{width:36px;height:36px}
+  .heating-offer-kicker{font-size:9px}
+  .heating-offer-feature{font-size:10px}
+  .heating-offer-price{font-size:14px}
+}
+
+/* Slightly stronger type scale and a modestly quicker heating-plan carousel. */
+.heating-offer-kicker{font-size:10px;letter-spacing:.75px}
+.heating-offer-feature{font-size:11px;letter-spacing:.2px}
+.heating-offer-price{font-size:16px}
+@media(max-width:600px){
+  .heating-offers-track{animation-duration:60s}
+  .heating-offer-kicker{font-size:10px}
+  .heating-offer-feature{font-size:11px}
+  .heating-offer-price{font-size:16px}
+}
+
+/* Outlook mailbox code links */
+.admin-outlook-connect{width:auto;padding:0 15px;text-decoration:none;white-space:nowrap}.admin-outlook-safety{display:flex;align-items:flex-start;gap:10px;margin:16px 0;padding:13px 14px;border:1px solid #f3d1a4;border-radius:11px;background:#fff9ef;color:#765019;font-size:12px;line-height:1.55}.admin-outlook-safety svg{flex:0 0 auto;color:#d87708}.admin-outlook-box{margin-top:14px;padding:16px;border:1px solid #eee5dc;border-radius:13px;background:#fffdfa}.admin-outlook-box-head{display:flex;align-items:center;gap:11px}.admin-outlook-box-head>div:nth-child(2){display:grid;gap:4px;flex:1;min-width:0}.admin-outlook-box-head strong{font-size:13px}.admin-outlook-box-head span{color:#766f69;font-size:11px;overflow-wrap:anywhere}.admin-outlook-box-head>button{width:36px;height:36px;display:grid;place-items:center;border:1px solid #f0d8d1;border-radius:9px;background:#fff7f4;color:#b83c25}.admin-email-link-form{display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:10px;margin-top:15px}.admin-email-link-form label{display:grid;gap:6px;color:#5f5953;font-size:11px;font-weight:700}.admin-email-link-form input{min-width:0;min-height:42px;padding:0 11px;border:1px solid #e3ddd6;border-radius:9px;background:#fff;color:#28231f;font-size:12px}.admin-email-link-form .admin-api-create{width:auto;min-height:42px;padding:0 13px;font-size:11px;white-space:nowrap}.admin-email-link{margin:12px 0}.admin-email-link-history{display:grid;gap:7px;margin-top:15px;padding-top:12px;border-top:1px solid #eee7e1}.admin-email-link-history>strong{font-size:11px}.admin-email-link-history>div{display:flex;justify-content:space-between;gap:10px;color:#544d46;font-size:11px}.admin-email-link-history small{display:flex;align-items:center;gap:4px;color:#847b73;font-size:10px}.admin-email-link-history small button{width:24px;height:24px;display:grid;place-items:center;margin-left:4px;border:1px solid #f0d8d1;border-radius:6px;background:white;color:#b83c25}.email-code-page{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% 0,#fff2e6,#f7f5f2 48%)}.email-code-card{width:min(100%,480px);padding:30px;border:1px solid #eee2d8;border-radius:19px;background:#fff;box-shadow:0 18px 55px #2a160d12}.email-code-brand{display:flex;align-items:center;gap:9px;color:#e9520b;font-size:10px;font-weight:850;letter-spacing:.12em}.email-code-card h1{margin:22px 0 7px;font:800 25px Manrope,sans-serif;color:#171717}.email-code-card>p{margin:0;color:#766f69;font-size:13px}.email-code-value{display:grid;justify-items:center;gap:8px;margin:22px 0;padding:21px 15px;border:1px solid #ffd2b1;border-radius:13px;background:#fff8f1}.email-code-value>strong{font:800 34px ui-monospace,monospace;letter-spacing:.12em;color:#e84f08}.email-code-value span{display:flex;align-items:center;gap:5px;color:#16804e;font-size:11px;font-weight:750}.email-code-value small{color:#83786e;font-size:10px}.email-code-state{display:flex;align-items:center;gap:10px;margin:22px 0;padding:17px;border:1px solid #eee5dc;border-radius:11px;background:#fbfaf8;color:#655d55;font-size:12px}.email-code-state.expired{color:#aa3e25;background:#fff5f1;border-color:#f0c3b5}.email-code-spinner{width:17px;height:17px;border:2px solid #ffd2b3;border-top-color:#f16a0a;border-radius:50%;animation:email-code-spin .8s linear infinite}@keyframes email-code-spin{to{transform:rotate(360deg)}}.email-code-privacy{display:flex;align-items:flex-start;gap:8px;padding-top:14px;border-top:1px solid #f0ece8;color:#786f67;font-size:10px;line-height:1.55}.email-code-privacy svg{flex:0 0 auto;color:#e96a11}.email-code-error{margin-top:12px;padding:11px;border:1px solid #f1b4a9;border-radius:9px;background:#fff4f2;color:#ae2b1e;font-size:11px}@media(max-width:760px){.admin-console-sidebar{overflow-x:auto}.admin-outlook-connect{font-size:0}.admin-outlook-connect svg{flex:0 0 auto}.admin-email-link-form{grid-template-columns:1fr}.admin-email-link-form .admin-api-create{width:100%}.admin-email-link-history>div{align-items:flex-start;flex-direction:column}.email-code-card{padding:23px}}
+
+/* Admin dashboard and customer management */
+.admin-dashboard-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}.admin-stat-card{min-height:132px;display:flex;flex-direction:column;gap:8px;padding:17px;border:1px solid #e9e2da;border-radius:15px;background:#fff;box-shadow:0 10px 30px #24180d08}.admin-stat-card>span{display:flex;align-items:center;gap:7px;color:#786f67;font-size:10px;font-weight:800;letter-spacing:.045em}.admin-stat-card>span svg{color:#eb5f09}.admin-stat-card>strong{font:800 23px Manrope,sans-serif;color:#171717}.admin-stat-card>small{margin-top:auto;color:#92877e;font-size:10px;line-height:1.4}.admin-stat-pending>strong{font-size:16px;color:#9b8c7d}.admin-sales-report{margin-top:16px}.admin-sales-report .admin-media-heading>button{display:flex;align-items:center;gap:7px;padding:9px 11px;border:1px solid #e8dfd7;border-radius:8px;background:#fff;color:#5f5953;font-size:11px;font-weight:700}.admin-sales-chart{height:178px;display:grid;grid-template-columns:repeat(14,minmax(0,1fr));align-items:end;gap:8px;margin-top:15px;padding:8px 4px 0;border-bottom:1px solid #eee7e0}.admin-sales-day{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px;min-width:0}.admin-sales-bar-wrap{height:142px;width:100%;display:flex;align-items:flex-end;justify-content:center}.admin-sales-bar-wrap i{width:min(24px,80%);min-height:4px;border-radius:5px 5px 0 0;background:linear-gradient(180deg,#ff8c00,#e63912)}.admin-sales-day small{height:20px;color:#82786e;font-size:9px}.admin-customers{padding:0;overflow:hidden}.admin-customers-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 22px;border-bottom:1px solid #eee7e0}.admin-customers-head h2{margin:0;font-size:17px}.admin-customers-head p{margin:5px 0 0;color:#827971;font-size:11px}.admin-customers-tools{display:flex;align-items:center;gap:9px}.admin-customers-tools>label{height:40px;display:flex;align-items:center;gap:7px;padding:0 10px;border:1px solid #e3ddd6;border-radius:9px;background:#fff;color:#8c8177}.admin-customers-tools input{width:180px;border:0;outline:0;color:#332d28;font-size:12px}.admin-customers-tools .admin-api-create{width:auto;min-height:40px;padding:0 13px;font-size:11px}.admin-customer-table-head,.admin-customer-row{display:grid;grid-template-columns:minmax(200px,1.5fr) minmax(100px,.65fr) minmax(140px,.85fr) minmax(145px,.75fr);align-items:center;gap:12px}.admin-customer-table-head{padding:11px 20px;background:#fbfaf8;color:#92877e;font-size:9px;font-weight:800;letter-spacing:.08em}.admin-customer-row{min-height:68px;padding:10px 20px;border-top:1px solid #f0ece8}.admin-customer-row>div:first-child{display:grid;gap:4px;min-width:0}.admin-customer-row>div:first-child strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}.admin-customer-row>div:first-child small{color:#91877e;font-size:10px}.admin-customer-row>b{font-size:12px}.admin-customer-state{width:max-content;padding:5px 8px;border-radius:999px;font-size:10px;font-weight:750}.admin-customer-state.active{background:#eaf8ef;color:#16804e}.admin-customer-state.inactive{background:#f2efec;color:#766f69}.admin-customer-state.suspended{background:#fff2e1;color:#a85609}.admin-customer-actions{display:flex;align-items:center;gap:5px}.admin-customer-actions button{width:32px;height:32px;display:grid;place-items:center;border:1px solid #eee4db;border-radius:8px;background:white;color:#6d6258}.admin-customer-actions button:hover{border-color:#f3a26b;background:#fff8f1;color:#e6530c}.admin-customer-dialog>label{display:grid;gap:7px;color:#5f5953;font-size:12px;font-weight:700}.admin-customer-dialog input{min-height:43px;padding:0 11px;border:1px solid #e3ddd6;border-radius:9px;background:#fff;color:#28231f;font-size:13px}
+@media(max-width:760px){.admin-dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.admin-stat-card{min-height:116px;padding:13px}.admin-stat-card>strong{font-size:19px}.admin-sales-chart{gap:3px}.admin-sales-day small{font-size:8px}.admin-customers-head{align-items:flex-start;flex-direction:column;padding:17px}.admin-customers-tools{width:100%;flex-wrap:wrap}.admin-customers-tools>label{flex:1}.admin-customers-tools input{width:100%;min-width:80px}.admin-customers-tools .admin-api-create{flex:0 0 auto}.admin-customer-table-head{display:none}.admin-customer-row{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:13px 15px}.admin-customer-row>div:first-child{grid-column:1}.admin-customer-row>b{grid-column:2;grid-row:1}.admin-customer-state{grid-column:1}.admin-customer-actions{grid-column:2;grid-row:2}}
+
+.cancel-reason-dialog { max-width: 520px; }
+.cancel-reason-label { display: grid; gap: 8px; margin-top: 22px; color: #333; font-weight: 650; }
+.cancel-reason-label textarea { width: 100%; resize: vertical; min-height: 120px; border: 1px solid #e5d9cd; border-radius: 12px; padding: 13px 14px; font: inherit; color: #171717; background: #fff; }
+.cancel-reason-label textarea:focus { outline: 2px solid #ff8c00; border-color: #ff8c00; }
+.cancel-reason-count { display: block; margin-top: 7px; color: #81766d; text-align: right; }
+.admin-sold-list { display: grid; gap: 10px; }
+.admin-sold-row { display: grid; grid-template-columns: minmax(220px,1fr) auto auto; gap: 14px; align-items: center; padding: 16px; border: 1px solid #eee5dc; border-radius: 13px; }
+.admin-sold-row > div { display: grid; gap: 5px; }
+.admin-sold-row span, .admin-sold-row small { color: #7a7169; }
+.admin-sold-row p { grid-column: 1 / -1; margin: 0; padding: 10px 12px; border-radius: 9px; background: #fff4ea; color: #8c3900; }
+@media (max-width: 680px) { .admin-sold-row { grid-template-columns: 1fr auto; } .admin-sold-row .admin-customer-state { justify-self: start; } }
+
+/* Mobile-first app shell refinements */
+@media (max-width: 760px) {
+  html { -webkit-text-size-adjust: 100%; }
+  body { overflow-x: hidden; }
+  .content { width: 100%; max-width: 760px; margin: 0 auto; padding-right: clamp(14px, 4vw, 24px); padding-left: clamp(14px, 4vw, 24px); }
+  .content > header { align-items: center; gap: 12px; }
+  .content > header h1 { font-size: clamp(23px, 6vw, 29px); line-height: 1.12; }
+  .content > header .refresh { min-height: 42px; flex: 0 0 auto; }
+  .hero { min-height: 0; gap: 12px; padding: clamp(20px, 5vw, 30px); }
+  .hero > div:first-child { min-width: 0; max-width: 72%; }
+  .hero h2 { font-size: clamp(21px, 5.6vw, 28px); line-height: 1.2; overflow-wrap: anywhere; }
+  .hero-art { flex: 0 0 25%; }
+  .service-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .country-section { margin-top: 22px; }
+  .country-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .country-card { min-width: 0; min-height: 176px; }
+  .country-card strong { max-width: 100%; overflow-wrap: anywhere; text-align: center; }
+  .purchase-preview { position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 30; margin: 0 0 12px; box-shadow: 0 10px 30px #21160e1a; }
+  .panel, .wallet-main, .price-panel { min-width: 0; }
+  .table-panel { overflow: hidden; }
+  .activation { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; }
+  .activation-main { min-width: 0; }
+  .activation-cost { margin-left: 0; }
+  .otp { grid-column: 1 / 3; margin: 0; }
+  .activation-action { grid-column: 3; grid-row: 2; min-height: 40px; }
+  .wallet-grid { grid-template-columns: minmax(0,1fr); }
+  .pix-form-row { grid-template-columns: minmax(0,1fr); }
+  .mobile-nav { grid-template-columns: repeat(5, minmax(60px, 1fr)); gap: 4px; padding: 7px 8px calc(8px + env(safe-area-inset-bottom)); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .mobile-nav::-webkit-scrollbar { display:none; }
+  .mobile-nav-item { min-height: 58px; gap: 4px; font-size: 10px; touch-action: manipulation; }
+  .mobile-nav-item svg { width: 20px; height: 20px; }
+  .mobile-nav-item.selected { box-shadow: inset 0 0 0 1px #ffb06c; }
+  .content { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 420px) {
+  .mobile-sidebar-top { min-height: 70px; }
+  .brand-sidebar { flex-basis: 112px; min-width: 96px; }
+  .brand-sidebar img { width: 112px; }
+  .mobile-balance-card { padding: 8px; }
+  .mobile-balance-card>div strong { font-size: 14px; }
+  .section-title { align-items: flex-start; gap: 8px; }
+  .section-title h2 { font-size: 15px; }
+  .service-card { min-height: 136px; padding: 10px 6px; }
+  .service-icon-large { width: 58px; height: 58px; }
+  .service-icon-large svg { width: 45px; height: 45px; }
+  .country-card { min-height: 160px; }
+  .country-flag { width: min(100%, 82px); height: 61px; }
+  .purchase-preview { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; padding: 11px; }
+  .purchase-preview-main { min-width: 0; }
+  .purchase-preview-price { text-align: right; }
+  .purchase-preview>.primary { grid-column: 1 / -1; min-height: 42px; }
+  .table-head { align-items: flex-start; gap: 8px; }
+  .table-head p { line-height: 1.45; }
+}
+
+/* Admin becomes a compact app with a fixed bottom navigation on phones. */
+@media (max-width: 760px) {
+  .admin-console { display: block; min-height: 100dvh; padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
+  .admin-console-sidebar { position: fixed; inset: auto 0 0; z-index: 80; width: 100%; height: auto; min-height: calc(68px + env(safe-area-inset-bottom)); flex-direction: row; align-items: stretch; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid #35281e; box-shadow: 0 -10px 30px #0002; }
+  .admin-console-sidebar::-webkit-scrollbar { display:none; }
+  .admin-console-brand, .admin-console-label, .admin-console-account { display:none; }
+  .admin-console-nav { flex: 0 0 68px; min-width: 60px; height: 56px; flex-direction: column; justify-content: center; gap: 4px; padding: 4px; border-radius: 10px; text-align: center; font-size: 9px; white-space: nowrap; }
+  .admin-console-nav svg { width: 19px; height: 19px; }
+  .admin-console-content { width: 100%; max-width: 900px; padding: 24px 14px 22px; }
+  .admin-console-header { align-items: flex-start; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+  .admin-console-header h1 { font-size: clamp(25px, 7vw, 32px); }
+  .admin-console-header p { line-height: 1.5; }
+  .admin-console-card { padding: 17px; border-radius: 15px; }
+  .admin-api-grid { grid-template-columns: minmax(0,1fr); }
+  .admin-customers-head { padding: 15px; }
+  .admin-customers-tools { align-items: stretch; flex-direction: column; }
+  .admin-customers-tools>label { min-height: 42px; flex: auto; }
+  .admin-customers-tools .admin-api-create { width: 100%; min-height: 42px; }
+  .admin-customer-row { grid-template-columns: minmax(0,1fr) auto; }
+  .admin-customer-actions { justify-content: flex-end; flex-wrap: wrap; }
+  .admin-media-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .admin-sender-row { align-items: stretch; }
+  .admin-modal-backdrop { align-items: end; padding: 0; }
+  .admin-modal { width: 100%; max-height: min(92dvh, 760px); border-radius: 20px 20px 0 0; padding: 23px 18px calc(20px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 420px) {
+  .admin-dashboard-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .admin-stat-card { min-height: 108px; }
+  .admin-stat-card>span { font-size: 9px; }
+  .admin-stat-card>strong { font-size: 17px; overflow-wrap: anywhere; }
+  .admin-sales-chart { grid-template-columns: repeat(14,minmax(14px,1fr)); overflow-x: auto; }
+  .admin-media-grid { grid-template-columns: minmax(0,1fr); }
+  .admin-sold-row { grid-template-columns: minmax(0,1fr); }
+  .admin-sold-row p { grid-column: 1; }
+}

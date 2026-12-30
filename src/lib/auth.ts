@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { jwtVerify, SignJWT } from 'jose';
+import { prisma } from '@/lib/prisma';
 
 export const AUTH_COOKIE = 'hotnumber_session';
 const TOKEN_TTL_SECONDS = 60 * 60 * 24 * 7;
@@ -25,6 +26,8 @@ export async function getSessionUser() {
     if (!token) return null;
     const { payload } = await jwtVerify(token, signingKey(), { algorithms: ['HS256'] });
     if (typeof payload.sub !== 'string' || typeof payload.email !== 'string') return null;
+    const profile = await prisma.profile.findUnique({ where: { id: payload.sub }, select: { isActive: true, suspendedUntil: true } });
+    if (!profile?.isActive || (profile.suspendedUntil && profile.suspendedUntil > new Date())) return null;
     return { id: payload.sub, email: payload.email };
   } catch {
     return null;

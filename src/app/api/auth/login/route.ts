@@ -13,11 +13,13 @@ export async function POST(req: NextRequest) {
     if (!email || !password || email.length > 254 || password.length > 72) {
       return NextResponse.json({ error: 'Confira o e-mail e a senha informados.' }, { status: 400 });
     }
-    const user = await prisma.appUser.findUnique({ where: { email }, select: { id: true, email: true, passwordHash: true, emailVerifiedAt: true } });
+    const user = await prisma.appUser.findUnique({ where: { email }, select: { id: true, email: true, passwordHash: true, emailVerifiedAt: true, profile: { select: { isActive: true, suspendedUntil: true } } } });
     if (!user || !await bcrypt.compare(password, user.passwordHash)) {
       return NextResponse.json({ error: 'E-mail ou senha incorretos.' }, { status: 401 });
     }
     if (!user.emailVerifiedAt) return NextResponse.json({ error: 'Confirme seu e-mail pelo link enviado antes de entrar.' }, { status: 403 });
+    if (!user.profile?.isActive) return NextResponse.json({ error: 'Esta conta está inativa. Entre em contato com o suporte.' }, { status: 403 });
+    if (user.profile.suspendedUntil && user.profile.suspendedUntil > new Date()) return NextResponse.json({ error: `Esta conta está suspensa até ${user.profile.suspendedUntil.toLocaleString('pt-BR')}.` }, { status: 403 });
     const token = await createSessionToken({ id: user.id, email: user.email });
     const response = NextResponse.json({ user: { id: user.id, email: user.email } });
     response.cookies.set(AUTH_COOKIE, token, sessionCookieOptions);

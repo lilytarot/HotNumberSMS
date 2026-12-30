@@ -40,7 +40,7 @@ function classifyResponse(response: Response, operation: string, body: any): Med
   const providerCode = String(body?.statusCode || body?.code || '').toLowerCase();
   const providerMessage = String(body?.message || body?.error || '').toLowerCase();
   if (response.status === 401 || response.status === 403 || providerCode.includes('invalidjwt') || providerMessage.includes('jws') || providerMessage.includes('invalid api key')) return 'credentials_rejected';
-  if (response.status === 404 && operation === 'bucket_lookup') return 'bucket_missing';
+  if ((response.status === 404 || providerCode === '404') && operation === 'bucket_lookup') return 'bucket_missing';
   if (/bucket.*not found|bucket.*does not exist/.test(providerMessage)) return 'bucket_missing';
   if (response.status === 404 && operation.startsWith('object_')) return 'object_missing';
   return 'provider_rejected';
@@ -86,7 +86,10 @@ export async function ensurePrivateMediaBucket() {
     }
     return;
   }
-  if (existing.status !== 404) throw await providerError(existing, 'bucket_lookup');
+  if (!existing.ok) {
+    const details = await existing.clone().json().catch(() => null);
+    if (classifyResponse(existing, 'bucket_lookup', details) !== 'bucket_missing') throw await providerError(existing, 'bucket_lookup');
+  }
   const created = await storageRequest('bucket_create', '/bucket', {
     method: 'POST',
     body: JSON.stringify({ id: bucket, name: bucket, public: false, fileSizeLimit: MEDIA_MAX_BYTES, allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'audio/ogg', 'audio/mpeg', 'audio/mp4', 'audio/wav'] }),

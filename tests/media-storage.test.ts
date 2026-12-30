@@ -13,6 +13,25 @@ afterEach(() => {
 });
 
 describe('Supabase private storage credentials', () => {
+  it('creates the private bucket when Supabase returns HTTP 400 with provider statusCode 404', async () => {
+    process.env.SUPABASE_URL = 'https://project.supabase.co';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_example';
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    globalThis.fetch = vi.fn(async (input, init) => {
+      calls.push({ url: String(input), init: init || {} });
+      if (calls.length === 1) return new Response(JSON.stringify({ statusCode: 404, error: 'Bucket not found' }), { status: 400 });
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+
+    await uploadPrivateMedia('key/media', new Uint8Array([1, 2]), 'image/png');
+
+    expect(calls).toHaveLength(3);
+    expect(calls[1].url).toBe('https://project.supabase.co/storage/v1/bucket');
+    expect(calls[1].init.method).toBe('POST');
+    expect(String(calls[1].init.body)).toContain('"id":"muse-media-private"');
+    expect(String(calls[1].init.body)).toContain('"public":false');
+  });
+
   it('sends new sb_secret keys in apikey only, not as a JWT bearer token', async () => {
     process.env.SUPABASE_URL = 'https://project.supabase.co';
     process.env.SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_example';
