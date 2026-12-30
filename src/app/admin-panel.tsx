@@ -106,7 +106,7 @@ export default function AdminPanel({ email, onSignOut }: { email: string; onSign
 
   return <main className="admin-console">
     <aside className="admin-console-sidebar">
-      <div className="admin-console-brand"><Image src="/logotipo-oficial.png" alt="HotNumber" width={220} height={110} priority /></div>
+      <div className="admin-console-brand"><Image src="/logonovo.png" alt="HotNumber" width={220} height={110} priority /></div>
       <div className="admin-console-label">PAINEL ADMINISTRATIVO</div>
       <button type="button" className={'admin-console-nav '+(tab==='dashboard'?'active':'')} onClick={()=>setTab('dashboard')}><LayoutDashboard size={18} /> Dashboard</button>
       <button type="button" className={'admin-console-nav '+(tab==='clients'?'active':'')} onClick={()=>setTab('clients')}><Users size={18} /> Clientes</button>

@@ -11,18 +11,18 @@ export const metadata: Metadata = {
     siteName: 'HotNumber',
     locale: 'pt_BR',
     type: 'website',
-    images: [{ url: '/favicon.png', width: 1254, height: 1254, alt: 'HotNumber' }],
+    images: [{ url: '/logonovo.png', width: 1671, height: 941, alt: 'HotNumber — Números Aquecidos' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'HotNumber | Números Aquecidos',
     description: 'Números de WhatsApp e Telegram Aquecidos',
-    images: ['/favicon.png'],
+    images: ['/logonovo.png'],
   },
   icons: {
-    icon: '/favicon.png',
-    shortcut: '/favicon.png',
-    apple: '/favicon.png',
+    icon: '/favino.png',
+    shortcut: '/favino.png',
+    apple: '/favino.png',
   },
 };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) { return <html lang="pt-BR"><body>{children}</body></html>; }

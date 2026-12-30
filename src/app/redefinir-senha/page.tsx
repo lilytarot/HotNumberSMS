@@ -37,7 +37,7 @@ export default function ResetPasswordPage() {
   };
 
   return <main className="auth reset-auth"><div className="reset-card">
-    <div className="reset-logo"><Image src="/logotipo-oficial.png" alt="HotNumber — Números Aquecidos" width={280} height={140} priority/></div>
+    <div className="reset-logo"><Image src="/logonovo.png" alt="HotNumber — Números Aquecidos" width={280} height={140} priority/></div>
     {done ? <div className="reset-result"><div className="reset-success-icon"><ShieldCheck size={25}/></div><span className="auth-kicker">SENHA ATUALIZADA</span><h1>Tudo certo!</h1><p>Sua senha foi alterada. Agora você já pode entrar na sua conta.</p><Link className="primary full reset-login-link" href="/">Voltar para o login <span>→</span></Link></div> : <form onSubmit={submit}>
       <div className="auth-card-heading"><span className="auth-kicker">RECUPERAÇÃO DE CONTA</span><h1>Crie uma nova senha</h1><p>Escolha uma senha forte para proteger sua conta.</p></div>
       {!token&&<div className="error auth-error">O link não contém um token válido. Solicite outra recuperação de senha.</div>}
