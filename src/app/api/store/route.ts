@@ -92,7 +92,10 @@ export async function GET(req: NextRequest) {
         await prisma.activation.update({ where: { id: owned.id }, data: { status: 'finished' } });
         activationStatus = 'finished';
       }
-      return NextResponse.json({ data: { smsCode: activation.latestCode ?? null, smsText: null, receivedAt: activation.createdAt ?? null, activationStatus, refunded } });
+      return NextResponse.json(
+        { data: { smsCode: activation.latestCode ?? null, smsText: null, receivedAt: activation.createdAt ?? null, activationStatus, refunded } },
+        { headers: { 'Cache-Control': 'no-store, max-age=0' } },
+      );
     }
     return NextResponse.json({ error: 'Ação inválida' }, { status: 400 });
   } catch (error) { return publicError(error); }

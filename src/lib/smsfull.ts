@@ -12,6 +12,7 @@ export async function smsfull<T = any>(path: string, init: RequestInit & { next?
   if (!key) throw new SmsFullError('notConfigured', 'Integração indisponível');
   const response = await fetch(`${BASE_URL}${path}`, {
     ...init,
+    signal: init.signal ?? AbortSignal.timeout(12_000),
     headers: {
       Authorization: `Bearer ${key}`,
       Accept: 'application/json',
