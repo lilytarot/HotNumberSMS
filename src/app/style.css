@@ -531,3 +531,22 @@ footer{color:#8b847d}
   .layout:has(.sidebar-collapsed) .purchase-preview{left:calc(106px + 24px + max(0px,(100vw - 1398px)/2));right:calc(24px + max(0px,(100vw - 1398px)/2))}
 }
 @media(max-width:800px) and (min-width:601px){.layout:has(.sidebar-collapsed) .purchase-preview{left:129px;right:18px}}
+
+/* Keep the customer and admin sidebars on the same visual system. */
+@media(min-width:601px){
+  .sidebar:not(.sidebar-collapsed){background:radial-gradient(ellipse at 50% 0,#211309 0,transparent 42%),linear-gradient(180deg,#0b0a09 0%,#11100f 100%);border-right:1px solid #2c251f}
+  .sidebar:not(.sidebar-collapsed) .brand-sidebar{gap:14px;margin:-4px 0 20px;padding:2px 0 18px;border-bottom-color:#ffffff14}
+  .sidebar:not(.sidebar-collapsed) .brand-sidebar img{width:182px;max-width:182px;max-height:96px;object-fit:contain}
+  .sidebar:not(.sidebar-collapsed) .sidebar-collapse-toggle{width:100%;height:34px;display:flex;align-items:center;justify-content:center;gap:8px;margin:0;padding:0 10px;border:1px solid #34271c;border-radius:9px;background:#171310;color:#b9afa5;font-size:11px;font-weight:650}
+  .sidebar:not(.sidebar-collapsed) .sidebar-collapse-toggle::after{content:attr(aria-label)}
+  .sidebar:not(.sidebar-collapsed) .sidebar-collapse-toggle:hover{border-color:#8b480f;background:#21170f;color:#ff9a27}
+  .sidebar:not(.sidebar-collapsed) .nav{height:44px;gap:12px;margin:2px 0;padding:0 12px;border-radius:10px;font-size:12px;font-weight:600}
+  .sidebar:not(.sidebar-collapsed) .nav:hover{background:#ffffff08;color:#fff}
+  .sidebar:not(.sidebar-collapsed) .nav.selected{border-color:#7a3b0b;background:linear-gradient(100deg,#ff6a0025,#ff8c000b);color:#ff9a27;box-shadow:inset 3px 0 #ff7900}
+  .sidebar:not(.sidebar-collapsed) .nav.selected svg{filter:drop-shadow(0 0 5px #ff8c0050)}
+  .sidebar:not(.sidebar-collapsed) .nav-label{color:#877e75;font-size:9px;letter-spacing:.16em}
+  .sidebar:not(.sidebar-collapsed) .side-foot{gap:10px;padding:14px 8px 2px;border-top-color:#ffffff16;color:#aaa198;font-size:11px}
+  .sidebar:not(.sidebar-collapsed) .side-foot>.user{font-size:11px}
+  .sidebar-collapsed .sidebar-collapse-toggle{width:42px;height:36px;margin:0 auto;padding:0;font-size:0}
+  .sidebar-collapsed .sidebar-collapse-toggle::after{content:none}
+}
